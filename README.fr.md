@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 Un plugin OpenCode qui améliore votre prompt avant qu'il n'atteigne le modèle. Vous écrivez un message court ; la conversation reçoit une version plus propre et structurée. Le modèle et l'interface affichent exactement le texte réécrit.
 
-**Compatibilité :** OpenCode V2, testé sur 2.3.2+ avec l'API plugin 2.4.2. Node.js 22.18+ uniquement pour compiler depuis les sources. Aucune télémétrie ; le mode déterministe ne nécessite pas de compte.
+**Compatibilité :** OpenCode V2, testé sur 2.3.2+ avec l'API plugin 2.3.2. Node.js 22.18+ uniquement pour compiler depuis les sources. Aucune télémétrie ; le mode déterministe ne nécessite pas de compte.
 
 ## Prérequis
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-Exécutez `/reload` dans OpenCode après l'installation. Pour épingler une version : `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1`.
+Exécutez `/reload` dans OpenCode après l'installation. Pour épingler une version : `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`.
 
 ## Commandes
 
@@ -69,7 +69,7 @@ Les commandes enregistrent les réglages par session. Les options peuvent aussi 
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ Les commandes enregistrent les réglages par session. Les options peuvent aussi 
 
 - En mode `llm`, `ctx.experimental.generate.text` est appelé en premier : seulement votre texte et l'instruction, sans le prompt système d'OpenCode et sans session temporaire. Une session temporaire ne sert que de repli.
 
-- L'instruction interne demande trois lignes avec des titres localisés : `Роль: / Задача: / Важно:` pour une entrée russe, `Role: / Task: / Important:` pour les autres langues, et `/no_think` pour Qwen3. Les prompts avec `@mentions` ignorent la phase LLM. Il demande aussi au modèle de réfléchir par lui-même, de ne pas supposer qu'il sait mieux et de poser plusieurs courtes questions de clarification à la fin en cas de doute. Il remplace également les mots à la mode vagues par des termes professionnels précis et rend le rôle plus concret sans inventer de détails. Si l'entrée contient des interdits, ils figurent dans une dernière ligne `Avoid:` après `Important:` et de courtes sous-catégories peuvent être créées dans les lignes.
+- L'instruction interne demande trois lignes principales avec des titres localisés : `Роль: / Задача: / Важно:` pour une entrée russe, `Role: / Task: / Important:` pour les autres langues, et `/no_think` pour Qwen3. Les prompts avec `@mentions` ignorent la phase LLM. Il demande aussi au modèle de réfléchir par lui-même, de ne pas supposer qu'il sait mieux et de poser plusieurs courtes questions de clarification à la fin en cas de doute. Il remplace également les mots à la mode vagues par des termes professionnels précis et rend le rôle plus concret sans inventer de détails. Si l'entrée contient des interdits, ils figurent dans une dernière ligne `Avoid:` après `Important:` et de courtes sous-catégories peuvent être créées dans les lignes.
 
 - Notes de session : les derniers messages de l'utilisateur et de l'assistant sont compressés en un bloc court, les secrets sont retirés, et le modèle ne peut réutiliser que les faits qui y figurent. Si l'API de session manque ou échoue, l'amélioration continue sans notes.
 
@@ -108,11 +108,11 @@ Les commandes enregistrent les réglages par session. Les options peuvent aussi 
 
 - Tous les chemins, URL, nombres, identifiants, fragments entre backticks et `@mentions` doivent survivre. Les nouveaux sont rejetés.
 
-- La sortie peut être au maximum 40 % plus longue que l'entrée.
+- Par défaut, la sortie peut être au maximum 40 % plus longue que l'entrée ; la limite est contrôlée par `maxGrowth` (0–1).
 
 - Les blocs de code ne sont jamais touchés ; modifier du code en ligne rejette la modification.
 
-- Une réécriture qui perd plus de 10 % du texte d'origine est rejetée.
+- En mode court, une réécriture qui perd plus de 10 % du texte d'origine est rejetée ; lors du polissage des prompts longs, chaque partie doit rester entre 80 % et 112 % de sa longueur d'origine.
 
 - Par défaut, les prompts vides, les `/commandes`, le préfixe `*` et les textes de plus de 2000 caractères sont ignorés ; mettez `skipDetailed: false` pour polir les prompts longs. Les décalages des mentions sont recalculés, sinon le prompt reste inchangé.
 

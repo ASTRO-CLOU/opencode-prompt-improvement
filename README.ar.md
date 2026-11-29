@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 إضافة OpenCode تُحسّن مطالبتك قبل وصولها إلى النموذج. تكتب رسالة قصيرة، فتصل المحادثة إلى نسخة أنظف وأكثر تنظيمًا. النموذج والواجهة يعرضان النص المُعاد كتابته.
 
-**التوافق:** OpenCode V2، تم الاختبار على 2.3.2+ مع واجهة الإضافات 2.4.2. Node.js 22.18+ مطلوب فقط للبناء من المصدر. لا قياس عن بُعد؛ الوضع الحتمي لا يحتاج حسابًا.
+**التوافق:** OpenCode V2، تم الاختبار على 2.3.2+ مع واجهة الإضافات 2.3.2. Node.js 22.18+ مطلوب فقط للبناء من المصدر. لا قياس عن بُعد؛ الوضع الحتمي لا يحتاج حسابًا.
 
 ## المتطلبات
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-نفّذ `/reload` في OpenCode بعد التثبيت. لتثبيت الإصدار: `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1`.
+نفّذ `/reload` في OpenCode بعد التثبيت. لتثبيت الإصدار: `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`.
 
 ## الأوامر
 
@@ -69,7 +69,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - في وضع `llm` يُستدعى أولًا `ctx.experimental.generate.text`: نصك والتعليمة فقط، دون مطالبة نظام OpenCode ودون جلسة مؤقتة. الجلسة المؤقتة هي البديل فقط.
 
-- تطلب التعليمات الداخلية ثلاثة أسطر بعناوين محلية: `Роль: / Задача: / Важно:` للمدخلات الروسية، و`Role: / Task: / Important:` للغات الأخرى، مع `/no_think` لـ Qwen3. المطالبات التي تحتوي `@إشارات` تتخطى مرحلة LLM. كما يطلب من النموذج أن يفكر بنفسه وألا يفترض أنه يعرف أفضل، وأن يطرح عدة أسئلة مختصرة للتوضيح في النهاية عند الغموض. كما يستبدل الكلمات الغامضة الرائجة بمصطلحات مهنية دقيقة ويجعل الدور أكثر تحديداً دون اختلاق تفاصيل. إذا ذكر الإدخال محظورات، فتوضع في سطر أخير `Avoid:` بعد `Important:`، ويمكن إنشاء فئات فرعية قصيرة داخل السطور.
+- تطلب التعليمات الداخلية ثلاثة أسطر رئيسية بعناوين محلية: `Роль: / Задача: / Важно:` للمدخلات الروسية، و`Role: / Task: / Important:` للغات الأخرى، مع `/no_think` لـ Qwen3. المطالبات التي تحتوي `@إشارات` تتخطى مرحلة LLM. كما يطلب من النموذج أن يفكر بنفسه وألا يفترض أنه يعرف أفضل، وأن يطرح عدة أسئلة مختصرة للتوضيح في النهاية عند الغموض. كما يستبدل الكلمات الغامضة الرائجة بمصطلحات مهنية دقيقة ويجعل الدور أكثر تحديداً دون اختلاق تفاصيل. إذا ذكر الإدخال محظورات، فتوضع في سطر أخير `Avoid:` بعد `Important:`، ويمكن إنشاء فئات فرعية قصيرة داخل السطور.
 
 - ملاحظات الجلسة: تُضغط آخر رسائل المستخدم والمساعد في كتلة قصيرة، وتُحذف الأسرار، ولا يجوز للنموذج إعادة استخدام إلا الحقائق المذكورة هناك. إذا غاب API الجلسة أو فشل، يستمر التحسين دون ملاحظات.
 
@@ -108,11 +108,11 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - يجب الحفاظ على كل مسار ورابط ورقم ومعرّف ومقطع بين علامات الاقتباس الخلفية و`@إشارة`. يُرفض أي جديد.
 
-- يمكن أن يكون الناتج أطول بنسبة 40% كحد أقصى.
+- افتراضيًا يمكن أن يكون الناتج أطول بنسبة 40% كحد أقصى؛ يضبط الحدّ الخيار `maxGrowth` (من 0 إلى 1).
 
 - لا تُلمس كتل الكود أبدًا؛ أي تغيير في الكود المضمّن يرفض التعديل كاملًا.
 
-- تُرفض إعادة الكتابة التي تفقد أكثر من 10% من النص الأصلي.
+- في وضع الإيجاز تُرفض إعادة الكتابة التي تفقد أكثر من 10% من النص الأصلي؛ عند صقل المطالبات الطويلة يجب أن يبقى كل جزء بين 80% و112% من طوله الأصلي.
 
 - افتراضيًا تتخطى الإضافة المطالبات الفارغة و`/الأوامر` والبادئة `*` والنصوص الأطول من 2000 حرف؛ اضبط `skipDetailed: false` لصقل المطالبات الطويلة. تُعاد حساب مواضع الإشارات، وإلا يبقى النص كما هو.
 

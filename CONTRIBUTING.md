@@ -11,7 +11,7 @@ npm install
 npm run check
 ```
 
-Use Node `>=22.18.0`. OpenCode `2.3.2` is the reference runtime and the plugin targets the OpenCode V2 plugin API (`@opencode/plugin` `2.4.2`).
+Use Node `>=22.18.0`. OpenCode `2.3.2` is the reference runtime and the plugin targets the OpenCode V2 plugin API (`@opencode/plugin` `2.3.2`).
 
 The server sources are plain TypeScript loaded by OpenCode. The GUI has a build step: `vite.config.ts` bundles `src/gui.ts` into `dist/gui-experimental.cjs`. That file is committed, and CI verifies it is up to date. After changing `src/gui.ts` or `src/tui.ts`, run `npm run build:gui` and include the rebuilt `dist/gui-experimental.cjs` in your commit. `npm run check` runs tests, typecheck and the GUI build.
 
@@ -33,7 +33,7 @@ The server sources are plain TypeScript loaded by OpenCode. The GUI has a build 
 - `src/context.ts` — grounded session context with secret redaction.
 - `src/validate.ts` — growth, anchor and content-preservation rules.
 - `src/normalize.ts`, `src/anchors.ts`, `src/mentions.ts` — text cleanup and offset safety.
-- `src/options.ts`, `src/settings.ts`, `src/budget.ts` — configuration, runtime overrides, cache and cooldown.
+- `src/options.ts`, `src/settings.ts`, `src/budget.ts` — configuration, runtime overrides and cooldown.
 - `src/tui.ts`, `src/gui.ts` — toast notifications for CLI and Desktop.
 
 Tests live in `test/`.

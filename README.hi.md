@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 एक OpenCode प्लगिन जो आपके प्रॉम्प्ट को मॉडल तक पहुँचने से पहले बेहतर बनाता है। आप छोटा संदेश लिखते हैं; बातचीत को साफ़ और संरचित संस्करण मिलता है। मॉडल और UI दोनों वही लिखा हुआ टेक्स्ट दिखाते हैं।
 
-**संगतता:** OpenCode V2, 2.3.2+ और plugin API 2.4.2 पर परीक्षण। स्रोत से बनाने के लिए ही Node.js 22.18+ चाहिए। कोई टेलीमेट्री नहीं; deterministic मोड के लिए खाते की आवश्यकता नहीं।
+**संगतता:** OpenCode V2, 2.3.2+ और plugin API 2.3.2 पर परीक्षण। स्रोत से बनाने के लिए ही Node.js 22.18+ चाहिए। कोई टेलीमेट्री नहीं; deterministic मोड के लिए खाते की आवश्यकता नहीं।
 
 ## आवश्यकताएँ
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-इंस्टॉल के बाद OpenCode में `/reload` चलाएँ। संस्करण फ़िक्स करने के लिए `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1` इस्तेमाल करें।
+इंस्टॉल के बाद OpenCode में `/reload` चलाएँ। संस्करण फ़िक्स करने के लिए `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2` इस्तेमाल करें।
 
 ## कमांड
 
@@ -69,7 +69,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - `llm` मोड में पहले `ctx.experimental.generate.text` कहा जाता है: केवल आपका टेक्स्ट और निर्देश, OpenCode सिस्टम प्रॉम्प्ट और अस्थायी सत्र के बिना। अस्थायी सत्र केवल फ़ॉलबैक है।
 
-- आंतरिक निर्देश तीन पंक्तियाँ माँगता है, जिनके शीर्षक भाषा के अनुसार बदलते हैं: रूसी इनपुट के लिए `Роль: / Задача: / Важно:`, अन्य भाषाओं के लिए `Role: / Task: / Important:` और Qwen3 के लिए `/no_think`। `@mentions` वाले प्रॉम्प्ट LLM चरण से बचते हैं। यह मॉडल से स्वयं सोचने, यह मान लेने कि उसे बेहतर पता है, और किसी भी अस्पष्टता पर अंत में कई छोटे स्पष्टीकरण प्रश्न पूछने के लिए भी कहता है। यह अस्पष्ट चलन वाले शब्दों को सटीक पेशेवर शब्दों से बदलता है और बिना विवरण गढ़े भूमिका को अधिक ठोस बनाता है। यदि इनपुट में निषेध हैं, तो वे `Important:` के बाद अंतिम पंक्ति `Avoid:` में जाते हैं और पंक्तियों में छोटी उपश्रेणियाँ बनाई जा सकती हैं।
+- आंतरिक निर्देश तीन मुख्य पंक्तियाँ माँगता है, जिनके शीर्षक भाषा के अनुसार बदलते हैं: रूसी इनपुट के लिए `Роль: / Задача: / Важно:`, अन्य भाषाओं के लिए `Role: / Task: / Important:` और Qwen3 के लिए `/no_think`। `@mentions` वाले प्रॉम्प्ट LLM चरण से बचते हैं। यह मॉडल से स्वयं सोचने, यह मान लेने कि उसे बेहतर पता है, और किसी भी अस्पष्टता पर अंत में कई छोटे स्पष्टीकरण प्रश्न पूछने के लिए भी कहता है। यह अस्पष्ट चलन वाले शब्दों को सटीक पेशेवर शब्दों से बदलता है और बिना विवरण गढ़े भूमिका को अधिक ठोस बनाता है। यदि इनपुट में निषेध हैं, तो वे `Important:` के बाद अंतिम पंक्ति `Avoid:` में जाते हैं और पंक्तियों में छोटी उपश्रेणियाँ बनाई जा सकती हैं।
 
 - सत्र नोट्स: उपयोगकर्ता और सहायक के हाल के संदेश एक छोटे ब्लॉक में सिकोड़े जाते हैं, रहस्य हटाए जाते हैं, और मॉडल केवल वहीं लिखे तथ्य दोबारा उपयोग कर सकता है। सत्र API न होने या विफल होने पर सुधार बिना नोट्स के जारी रहता है।
 
@@ -108,11 +108,11 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - हर पाथ, URL, संख्या, पहचानकर्ता, backtick टुकड़ा और `@mention` बचना चाहिए; नए अस्वीकृत हैं।
 
-- आउटपुट इनपुट से अधिकतम 40% लंबा हो सकता है।
+- डिफ़ॉल्ट रूप से आउटपुट इनपुट से अधिकतम 40% लंबा हो सकता है; सीमा `maxGrowth` (0–1) से नियंत्रित होती है।
 
 - कोड ब्लॉक कभी नहीं बदले; inline कोड बदलने पर पूरा बदलाव अस्वीकृत।
 
-- मूल टेक्स्ट का 10% से अधिक खोने वाला पुनर्लेखन अस्वीकृत है।
+- संक्षिप्त मोड में मूल टेक्स्ट का 10% से अधिक खोने वाला पुनर्लेखन अस्वीकृत है; लंबे प्रॉम्प्ट के पॉलिश में प्रत्येक भाग की लंबाई 80%–112% के बीच रहनी चाहिए।
 
 - डिफ़ॉल्ट रूप से खाली प्रॉम्प्ट, `/commands`, `*` उपसर्ग और 2000 अक्षर से लंबे टेक्स्ट छोड़े जाते हैं; लंबे प्रॉम्प्ट सुधारने के लिए `skipDetailed: false` रखें। mention ऑफ़सेट दोबारा निकाले जाते हैं, अन्यथा प्रॉम्प्ट अपरिवर्तित रहता है।
 

@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 モデルに届く前にプロンプトを改善する OpenCode プラグインです。短い文章を書くと、より整理された形で会話に渡されます。モデルと UI の両方が書き換え後のテキストを表示します。
 
-**互換性：** OpenCode V2、2.3.2+ と plugin API 2.4.2 で動作確認。ソースからビルドする場合のみ Node.js 22.18+ が必要。テレメトリなし。決定論モードはアカウント不要です。
+**互換性：** OpenCode V2、2.3.2+ と plugin API 2.3.2 で動作確認。ソースからビルドする場合のみ Node.js 22.18+ が必要。テレメトリなし。決定論モードはアカウント不要です。
 
 ## 要件
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-インストール後に `/reload` を実行してください。バージョン固定は `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1` です。
+インストール後に `/reload` を実行してください。バージョン固定は `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2` です。
 
 ## コマンド
 
@@ -69,7 +69,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - `llm` モードではまず `ctx.experimental.generate.text` を呼びます。送るのはテキストと指示のみで、OpenCode のシステムプロンプトも一時セッションも使いません。一時セッションはフォールバック専用です。
 
-- 内部指示は言語に応じた見出しで 3 行を求めます。ロシア語入力では `Роль: / Задача: / Важно:`、他の言語では `Role: / Task: / Important:`、Qwen3 には `/no_think` を付けます。`@メンション` を含むプロンプトは LLM をスキップします。 また、モデル自身で考え、自分がよりよく知っていると決めつけず、不明な点があれば最後に複数の短い確認の質問をするよう求めます。 また、曖昧な流行語を正確な専門用語に置き換え、詳細をでっち上げずに役割をより具体的にします。 入力に禁止事項がある場合は、`Important:` の後の最後の行 `Avoid:` に記載し、行内に短いサブカテゴリを作成できます。
+- 内部指示は言語に応じた見出しで主な 3 行を求めます。ロシア語入力では `Роль: / Задача: / Важно:`、他の言語では `Role: / Task: / Important:`、Qwen3 には `/no_think` を付けます。`@メンション` を含むプロンプトは LLM をスキップします。 また、モデル自身で考え、自分がよりよく知っていると決めつけず、不明な点があれば最後に複数の短い確認の質問をするよう求めます。 また、曖昧な流行語を正確な専門用語に置き換え、詳細をでっち上げずに役割をより具体的にします。 入力に禁止事項がある場合は、`Important:` の後の最後の行 `Avoid:` に記載し、行内に短いサブカテゴリを作成できます。
 
 - セッションメモ: 直近のユーザーとアシスタントのメッセージを短いブロックに圧縮し、秘密情報を除きます。モデルはそこに書かれた事実だけを再利用できます。セッション API がない、または失敗した場合はメモなしで改善を続けます。
 
@@ -108,11 +108,11 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - パス、URL、数値、識別子、バッククォート内の文字列、`@メンション` はすべて保持する必要があります。新規追加は拒否します。
 
-- 出力は入力より最大 40% 長くできます。
+- 既定では出力は入力より最大 40% 長くできます。上限は `maxGrowth`（0～1）で制御します。
 
 - コードブロックは一切変更しません。インラインコードの変更は編集全体を拒否します。
 
-- 元のテキストの 10% 以上を失う書き換えは拒否します。
+- 短いプロンプトでは元のテキストの 10% 以上を失う書き換えは拒否します。長いプロンプトの推敲では、各部分の長さは元の 80%～112% の範囲に保たれます。
 
 - 既定では空のプロンプト、`/コマンド`、`*` で始まるもの、2000 文字超をスキップします。長いプロンプトを推敲するには `skipDetailed: false` を設定します。メンション位置は再計算され、不可能ならプロンプトは変更されません。
 

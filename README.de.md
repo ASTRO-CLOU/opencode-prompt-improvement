@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 Ein OpenCode-Plugin, das deinen Prompt vor dem Senden an das Modell verbessert. Du schreibst eine kurze Nachricht; die Unterhaltung erhält eine sauberere, strukturierte Version. Modell und Oberfläche zeigen genau den umgeschriebenen Text.
 
-**Kompatibilität:** OpenCode V2, getestet mit 2.3.2+ und Plugin-API 2.4.2. Node.js 22.18+ nur für den Build aus Quellen. Keine Telemetrie; der deterministische Modus braucht kein Konto.
+**Kompatibilität:** OpenCode V2, getestet mit 2.3.2+ und Plugin-API 2.3.2. Node.js 22.18+ nur für den Build aus Quellen. Keine Telemetrie; der deterministische Modus braucht kein Konto.
 
 ## Voraussetzungen
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-Danach `/reload` in OpenCode ausführen. Für eine feste Version: `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1`.
+Danach `/reload` in OpenCode ausführen. Für eine feste Version: `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`.
 
 ## Befehle
 
@@ -69,7 +69,7 @@ Die Befehle speichern Einstellungen pro Sitzung. Plugin-Optionen lassen sich auc
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ Die Befehle speichern Einstellungen pro Sitzung. Plugin-Optionen lassen sich auc
 
 - Im Modus `llm` wird zuerst `ctx.experimental.generate.text` aufgerufen: nur dein Text und die Anweisung, ohne OpenCode-Systemprompt und ohne temporäre Sitzung. Eine temporäre Sitzung ist nur der Fallback.
 
-- Die interne Anweisung verlangt drei Zeilen mit lokalisierten Überschriften: für russische Eingaben `Роль: / Задача: / Важно:`, für andere Sprachen `Role: / Task: / Important:` und für Qwen3 `/no_think`. Prompts mit `@Erwähnungen` überspringen den LLM-Durchlauf. Außerdem soll das Modell selbstständig nachdenken, nicht annehmen, dass es besser weiß, und bei Unklarheiten mehrere kurze Rückfragen am Ende stellen. Vage Modewörter werden durch präzise Fachbegriffe ersetzt und die Rolle wird konkreter, ohne Details zu erfinden. Wenn der Input Verbote enthält, kommen sie in eine letzte Zeile `Avoid:` nach `Important:`, und innerhalb der Zeilen können kurze Unterkategorien entstehen.
+- Die interne Anweisung verlangt drei Hauptzeilen mit lokalisierten Überschriften: für russische Eingaben `Роль: / Задача: / Важно:`, für andere Sprachen `Role: / Task: / Important:` und für Qwen3 `/no_think`. Prompts mit `@Erwähnungen` überspringen den LLM-Durchlauf. Außerdem soll das Modell selbstständig nachdenken, nicht annehmen, dass es besser weiß, und bei Unklarheiten mehrere kurze Rückfragen am Ende stellen. Vage Modewörter werden durch präzise Fachbegriffe ersetzt und die Rolle wird konkreter, ohne Details zu erfinden. Wenn der Input Verbote enthält, kommen sie in eine letzte Zeile `Avoid:` nach `Important:`, und innerhalb der Zeilen können kurze Unterkategorien entstehen.
 
 - Sitzungsnotizen: die letzten Nachrichten von Benutzer und Assistent werden zu einem kurzen Block verdichtet, Geheimnisse entfernt, und das Modell darf nur dort genannte Fakten übernehmen. Fehlt die Sitzungs-API oder schlägt sie fehl, läuft die Verbesserung ohne Notizen weiter.
 
@@ -108,11 +108,11 @@ Die Befehle speichern Einstellungen pro Sitzung. Plugin-Optionen lassen sich auc
 
 - Jeder Pfad, jede URL, Zahl, Kennung, Backtick-Folge und `@Erwähnung` muss erhalten bleiben. Neue werden abgelehnt.
 
-- Die Ausgabe darf höchstens 40 % länger als die Eingabe sein.
+- Standardmäßig darf die Ausgabe höchstens 40 % länger als die Eingabe sein; das Limit wird über `maxGrowth` (0–1) gesteuert.
 
 - Codeblöcke bleiben unberührt; Änderungen an Inline-Code verwerfen die Bearbeitung.
 
-- Ein Ergebnis, das mehr als 10 % des Originals verliert, wird abgelehnt.
+- Im Kurzmodus wird ein Ergebnis abgelehnt, das mehr als 10 % des Originals verliert; beim Polieren langer Prompts muss jeder Teil zwischen 80 % und 112 % seiner ursprünglichen Länge bleiben.
 
 - Standardmäßig werden leere Prompts, `/Befehle`, `*` und Texte über 2000 Zeichen übersprungen; mit `skipDetailed: false` werden lange Prompts poliert. Erwähnungs-Offsets werden neu zugeordnet, sonst bleibt der Prompt unverändert.
 

@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 An OpenCode plugin that rewrites your prompt before it reaches the model. You type a short message; the conversation receives a cleaner, structured version. Both the model and the UI show the rewritten text.
 
-**Compatibility:** OpenCode V2, tested on 2.3.2+ with plugin API 2.4.2. Node.js 22.18+ for development. No telemetry, no account required for deterministic mode.
+**Compatibility:** OpenCode V2, tested on 2.3.2+ with plugin API 2.3.2. Node.js 22.18+ for development. No telemetry, no account required for deterministic mode.
 
 ## Requirements
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-Run `/reload` in OpenCode after installation. To pin a release, use `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1`.
+Run `/reload` in OpenCode after installation. To pin a release, use `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`.
 
 ## Commands
 
@@ -69,7 +69,7 @@ Settings are stored per session by the plugin commands. Plugin options can also 
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 - In `llm` mode the plugin calls `ctx.experimental.generate.text` first: only your text and the rewrite instruction, no OpenCode system prompt and no temporary session. A temporary session is used only as a fallback.
 
-- The internal prompt asks for three lines with localized headings: `Роль: / Задача: / Важно:` for Russian input, `Role: / Task: / Important:` for other languages, plus `/no_think` for Qwen3. Prompts with `@mentions` skip the LLM pass. It also asks the model to think things through itself, not assume it knows better, and ask several short clarifying questions at the end when something is unclear. It also replaces vague hype words with precise professional terms and makes the role concrete without inventing details. If the input states prohibitions, they go into a final `Avoid:` line after `Important:`, and the model may create short labelled subcategories inside those lines.
+- The internal prompt asks for three main lines with localized headings: `Роль: / Задача: / Важно:` for Russian input, `Role: / Task: / Important:` for other languages, plus `/no_think` for Qwen3. Prompts with `@mentions` skip the LLM pass. It also asks the model to think things through itself, not assume it knows better, and ask several short clarifying questions at the end when something is unclear. It also replaces vague hype words with precise professional terms and makes the role concrete without inventing details. If the input states prohibitions, they go into a final `Avoid:` line after `Important:`, and the model may create short labelled subcategories inside those lines.
 
 - Session notes: the last few user and assistant messages are compressed into one short block, secrets are removed, and the model may reuse only facts stated there. If the session API is missing or fails, improvement continues without notes.
 
@@ -108,11 +108,11 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 - Every path, URL, number, identifier, backticked fragment and `@mention` must survive. New ones are rejected.
 
-- Output may be at most 40% longer than the input.
+- Output may be at most 40% longer than the input by default; the limit is controlled by `maxGrowth` (0–1).
 
 - Fenced code is never touched; inline code changes reject the edit.
 
-- A rewrite that drops more than 10% of the original text is rejected.
+- In brief mode a rewrite that drops more than 10% of the original text is rejected; when polishing long prompts, each part must stay within 80–112% of its original length.
 
 - Empty prompts, `/commands`, `*` prefixes and prompts over 2000 characters are skipped by default; set `skipDetailed: false` to polish long prompts. Mention offsets are remapped or the prompt is left unchanged.
 

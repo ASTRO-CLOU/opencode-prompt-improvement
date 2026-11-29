@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 一个在提示词发送给模型之前对其进行改进的 OpenCode 插件。你写一句话，对话里收到的是更干净、更结构化的版本。模型和界面看到的都是改写后的文本。
 
-**兼容性：** OpenCode V2，已在 2.3.2+ 与插件 API 2.4.2 上测试。仅从源码构建需要 Node.js 22.18+。无遥测；确定性模式不需要账号。
+**兼容性：** OpenCode V2，已在 2.3.2+ 与插件 API 2.3.2 上测试。仅从源码构建需要 Node.js 22.18+。无遥测；确定性模式不需要账号。
 
 ## 要求
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-安装后在 OpenCode 中执行 `/reload`。要固定版本请使用 `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1`。
+安装后在 OpenCode 中执行 `/reload`。要固定版本请使用 `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`。
 
 ## 命令
 
@@ -69,7 +69,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - `llm` 模式先调用 `ctx.experimental.generate.text`：只发送你的文本和指令，不带 OpenCode 系统提示词，也不创建临时会话。临时会话仅作回退。
 
-- 内部指令要求用随语言变化的标题写成三行：俄语输入使用 `Роль: / Задача: / Важно:`，其他语言使用 `Role: / Task: / Important:`；Qwen3 还会加 `/no_think`。带 `@提及` 的提示词跳过 LLM 阶段。 它还要求模型独立思考，不要以为自己更懂，并在不清楚时在末尾提出几个简短的澄清问题。 它还会把模糊的流行词替换为准确的专业术语，并在不编造细节的前提下让角色更具体。 如果输入包含禁止事项，则放在 `Important:` 之后单独的最后一行 `Avoid:`，并可在各行内创建简短子类别。
+- 内部指令要求用随语言变化的标题写成三条主要行：俄语输入使用 `Роль: / Задача: / Важно:`，其他语言使用 `Role: / Task: / Important:`；Qwen3 还会加 `/no_think`。带 `@提及` 的提示词跳过 LLM 阶段。 它还要求模型独立思考，不要以为自己更懂，并在不清楚时在末尾提出几个简短的澄清问题。 它还会把模糊的流行词替换为准确的专业术语，并在不编造细节的前提下让角色更具体。 如果输入包含禁止事项，则放在 `Important:` 之后单独的最后一行 `Avoid:`，并可在各行内创建简短子类别。
 
 - 会话备注：最近的用户与助手消息会压缩成一个短块，密钥会被移除，模型只能复用其中写明的事实。如果会话 API 缺失或出错，改进会在没有备注的情况下继续。
 
@@ -108,11 +108,11 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - 所有路径、URL、数字、标识符、反引号片段和 `@提及` 都必须保留，新增的一律拒绝。
 
-- 输出最多只能比输入长 40%。
+- 默认输出最多只能比输入长 40%；上限由 `maxGrowth`（0–1）控制。
 
 - 代码块绝不改动；行内代码发生变化会拒绝整次修改。
 
-- 丢失原文超过 10% 的改写会被拒绝。
+- 简短模式下，丢失原文超过 10% 的改写会被拒绝；润色长提示词时，每部分长度必须保持在原文的 80%–112% 之间。
 
 - 默认跳过空提示词、`/命令`、`*` 前缀和超过 2000 字符的文本；设置 `skipDetailed: false` 可润色长提示词。提及偏移量会重新映射，否则提示词保持原样。
 

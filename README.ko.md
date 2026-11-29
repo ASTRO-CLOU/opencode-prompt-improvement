@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.1-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -15,7 +15,7 @@
 
 모델에 도달하기 전에 프롬프트를 개선하는 OpenCode 플러그인입니다. 짧은 문장을 쓰면 더 깔끔하고 구조화된 버전이 대화에 전달됩니다. 모델과 UI 모두 다시 써진 텍스트를 표시합니다.
 
-**호환성:** OpenCode V2, 2.3.2+ 및 plugin API 2.4.2에서 테스트. 소스 빌드 시에만 Node.js 22.18+ 필요. 텔레메트리 없음. 결정론 모드는 계정이 필요 없습니다.
+**호환성:** OpenCode V2, 2.3.2+ 및 plugin API 2.3.2에서 테스트. 소스 빌드 시에만 Node.js 22.18+ 필요. 텔레메트리 없음. 결정론 모드는 계정이 필요 없습니다.
 
 ## 요구 사항
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-설치 후 OpenCode에서 `/reload`를 실행하세요. 버전 고정은 `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.1`입니다.
+설치 후 OpenCode에서 `/reload`를 실행하세요. 버전 고정은 `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`입니다.
 
 ## 명령
 
@@ -69,7 +69,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
   "plugin": {
     "opencode-prompt-improvement": {
       "mode": "llm",
-      "model": { "providerID": "llamacpp", "id": "qwen3-8b", "variant": "none" },
+      "model": { "providerID": "llamacpp", "id": "qwen3-8b" },
       "maxGrowth": 0.4,
       "skipCommands": true,
       "skipDetailed": true,
@@ -98,7 +98,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - `llm` 모드에서는 먼저 `ctx.experimental.generate.text`를 호출합니다. 텍스트와 지시만 보내며 OpenCode 시스템 프롬프트도 임시 세션도 쓰지 않습니다. 임시 세션은 대체 경로 전용입니다.
 
-- 내부 지시는 언어에 맞는 제목으로 세 줄을 요청합니다. 러시아어 입력에는 `Роль: / Задача: / Важно:`, 다른 언어에는 `Role: / Task: / Important:`를 사용하고 Qwen3에는 `/no_think`를 추가합니다. `@멘션`이 있는 프롬프트는 LLM 단계를 건너뜁니다. 또한 모델이 스스로 생각하고, 더 잘 안다고 가정하지 않으며, 불명확한 부분이 있으면 마지막에 여러 개의 짧은 확인 질문을 하도록 요청합니다. 또한 모호한 유행어를 정확한 전문 용어로 바꾸고, 세부 사항을 지어내지 않으면서 역할을 더 구체적으로 만듭니다. 입력에 금지 사항이 있으면 `Important:` 뒤의 마지막 줄 `Avoid:`에 넣고, 줄 안에 짧은 하위 범주를 만들 수 있습니다.
+- 내부 지시는 언어에 맞는 제목으로 주요 세 줄을 요청합니다. 러시아어 입력에는 `Роль: / Задача: / Важно:`, 다른 언어에는 `Role: / Task: / Important:`를 사용하고 Qwen3에는 `/no_think`를 추가합니다. `@멘션`이 있는 프롬프트는 LLM 단계를 건너뜁니다. 또한 모델이 스스로 생각하고, 더 잘 안다고 가정하지 않으며, 불명확한 부분이 있으면 마지막에 여러 개의 짧은 확인 질문을 하도록 요청합니다. 또한 모호한 유행어를 정확한 전문 용어로 바꾸고, 세부 사항을 지어내지 않으면서 역할을 더 구체적으로 만듭니다. 입력에 금지 사항이 있으면 `Important:` 뒤의 마지막 줄 `Avoid:`에 넣고, 줄 안에 짧은 하위 범주를 만들 수 있습니다.
 
 - 세션 메모: 최근 사용자와 어시스턴트 메시지를 짧은 블록으로 압축하고 비밀 정보를 제거합니다. 모델은 거기 적힌 사실만 재사용할 수 있습니다. 세션 API가 없거나 실패하면 메모 없이 개선을 계속합니다.
 
@@ -108,11 +108,11 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 - 모든 경로, URL, 숫자, 식별자, 백틱 조각, `@멘션`은 유지해야 합니다. 새 항목은 거부합니다.
 
-- 출력은 입력보다 최대 40% 길 수 있습니다.
+- 기본적으로 출력은 입력보다 최대 40% 길 수 있습니다. 제한은 `maxGrowth`(0~1)로 제어합니다.
 
 - 코드 블록은 절대 건드리지 않습니다. 인라인 코드가 바뀌면 편집 전체를 거부합니다.
 
-- 원문의 10% 이상을 잃는 재작성은 거부합니다.
+- 짧은 모드에서는 원문의 10% 이상을 잃는 재작성을 거부합니다. 긴 프롬프트 다듬기에서는 각 부분이 원래 길이의 80%~112% 사이여야 합니다.
 
 - 기본적으로 빈 프롬프트, `/명령`, `*` 접두사, 2000자 초과 텍스트를 건너뜁니다. 긴 프롬프트를 다듬으려면 `skipDetailed: false`를 설정하세요. 멘션 위치는 다시 계산되고, 불가능하면 프롬프트는 그대로입니다.
 
