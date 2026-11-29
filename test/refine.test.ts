@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { anchorsPreserved } from "../src/anchors.ts"
+import { normalizeText } from "../src/normalize.ts"
 import { resolveOptions } from "../src/options.ts"
 import { refinePrompt } from "../src/refine.ts"
 import type { GenerateTextFn } from "../src/types.ts"
@@ -63,4 +65,159 @@ test("falls back to deterministic cleanup when generation fails", async () => {
 
   const result = await refinePrompt("hello\u200B world   again", llmOptions, generate)
   assert.equal(result?.text, "hello world again")
+})
+
+const longOptions = resolveOptions({
+  mode: "llm",
+  model: { providerID: "provider", id: "cheap" },
+  skipDetailed: false,
+})
+
+function buildLongPrompt(paragraphs = 40): string {
+  const lines: string[] = []
+  for (let index = 0; index < paragraphs; index++) {
+    lines.push(
+      `пункт ${String(index + 1)}: нужно проверить настройки темы и языка и не потерять текущие значения`,
+    )
+  }
+  return lines.join("\n\n")
+}
+
+function extractChunk(prompt: string): string {
+  const match = /<<<\n([\s\S]*?)\n>>>\n\/no_think$/u.exec(prompt)
+  if (match?.[1] === undefined) throw new Error("chunk not found")
+  return match[1]
+}
+
+function polishGenerate(transform: (chunk: string) => string): {
+  generate: GenerateTextFn
+  prompts: string[]
+} {
+  const prompts: string[] = []
+  const generate: GenerateTextFn = async (input) => {
+    prompts.push(input.prompt)
+    return { text: transform(extractChunk(input.prompt)) }
+  }
+  return { generate, prompts }
+}
+
+test("polishes a long prompt in chunks while keeping order and anchors", async () => {
+  const original = buildLongPrompt()
+  assert.ok(original.length > 3000)
+  assert.equal(await refinePrompt(original, llmOptions), undefined)
+
+  const { generate, prompts } = polishGenerate((chunk) =>
+    chunk.replaceAll("нужно проверить", "проверь"),
+  )
+  const result = await refinePrompt(original, longOptions, generate)
+
+  assert.ok(result !== undefined)
+  assert.notEqual(result.text, original)
+  assert.match(result.text, /проверь настройки темы/)
+  assert.doesNotMatch(result.text, /нужно проверить/)
+  assert.ok(anchorsPreserved(original, result.text))
+  assert.equal(result.text.indexOf("пункт 1:"), 0)
+  assert.ok(result.text.indexOf("пункт 2:") < result.text.indexOf("пункт 3:"))
+  assert.ok(prompts.length >= 2)
+  assert.ok(prompts.length <= 8)
+  assert.ok(prompts.every((prompt) => prompt.startsWith("Polish the wording")))
+})
+
+test("a long prompt rewrite that invents numbers is rejected", async () => {
+  const original = buildLongPrompt()
+  const { generate } = polishGenerate((chunk) => `${chunk} 999`)
+
+  assert.equal(await refinePrompt(original, longOptions, generate), undefined)
+})
+
+test("a long prompt falls back to deterministic cleanup when the model fails", async () => {
+  const messy = buildLongPrompt().replaceAll(": ", ":  ")
+  let reported = 0
+  const generate: GenerateTextFn = async () => {
+    throw new Error("provider unavailable")
+  }
+
+  const result = await refinePrompt(
+    messy,
+    longOptions,
+    generate,
+    true,
+    () => {
+      reported += 1
+    },
+  )
+
+  assert.equal(result?.text, normalizeText(messy).text)
+  assert.equal(reported, 1)
+})
+
+test("fenced code stays out of the model and unchanged in the result", async () => {
+  const code = "```js\nconst value = 1   \n```"
+  const original = `${buildLongPrompt(20)}\n\n${code}\n\n${buildLongPrompt(20)}`
+  const { generate, prompts } = polishGenerate((chunk) =>
+    chunk.replaceAll("нужно проверить", "проверь"),
+  )
+
+  const result = await refinePrompt(original, longOptions, generate)
+
+  assert.ok(result !== undefined)
+  assert.ok(result.text.includes(code))
+  assert.ok(prompts.every((prompt) => !prompt.includes("const value")))
+})
+
+test("the number of long-prompt model calls stays bounded", async () => {
+  const original = buildLongPrompt(80)
+  assert.ok(original.length > 6000)
+  const { generate, prompts } = polishGenerate((chunk) =>
+    chunk.replaceAll("нужно проверить", "проверь"),
+  )
+
+  await refinePrompt(original, longOptions, generate)
+
+  assert.ok(prompts.length <= 8)
+})
+
+test("brief mode sends the session notes to the model", async () => {
+  let received = ""
+  let contextCalls = 0
+  const generate: GenerateTextFn = async (input) => {
+    received = input.prompt
+    return { text: "Role: You\nTask: Fix the typo\nImportant: Keep the tone" }
+  }
+
+  await refinePrompt(
+    "please fix teh typo in this sentence",
+    llmOptions,
+    generate,
+    true,
+    undefined,
+    false,
+    {
+      loadContext: async () => {
+        contextCalls += 1
+        return "User: мы делаем магазин кроссовок"
+      },
+    },
+  )
+
+  assert.equal(contextCalls, 1)
+  assert.match(received, /Session notes \(facts you may reuse, nothing else\):/)
+  assert.match(received, /User: мы делаем магазин кроссовок/)
+})
+
+test("the context loader is not called without a model call", async () => {
+  let contextCalls = 0
+  const loadContext = async () => {
+    contextCalls += 1
+    return "User: anything"
+  }
+
+  await refinePrompt("a clean prompt", defaults, undefined, true, undefined, false, { loadContext })
+  assert.equal(contextCalls, 0)
+})
+
+test("a long prompt is skipped by default", async () => {
+  const { generate, prompts } = polishGenerate((chunk) => chunk)
+  await refinePrompt(buildLongPrompt(), llmOptions, generate)
+  assert.equal(prompts.length, 0)
 })

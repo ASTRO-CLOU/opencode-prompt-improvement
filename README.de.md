@@ -96,9 +96,13 @@ Die Befehle speichern Einstellungen pro Sitzung. Plugin-Optionen lassen sich auc
 
 - Die deterministische Bereinigung entfernt unsichtbare Zeichen, doppelte Leerzeichen und Leerzeilen und erhält Code, Erwähnungen und Anker.
 
-- Im Modus `llm` wird zuerst `ctx.experimental.generate.text` aufgerufen: nur dein Text und die Anweisung, ohne OpenCode-Systemprompt. Eine temporäre Sitzung ist der Fallback.
+- Im Modus `llm` wird zuerst `ctx.experimental.generate.text` aufgerufen: nur dein Text und die Anweisung, ohne OpenCode-Systemprompt und ohne temporäre Sitzung. Eine temporäre Sitzung ist nur der Fallback.
 
-- Die interne Anweisung verlangt drei Zeilen mit lokalisierten Überschriften: für russische Eingaben `Кто: / Задача: / Важно:`, für andere Sprachen `Who: / Task: / Important:` und für Qwen3 `/no_think`. Prompts mit `@Erwähnungen` überspringen den LLM-Durchlauf.
+- Die interne Anweisung verlangt drei Zeilen mit lokalisierten Überschriften: für russische Eingaben `Роль: / Задача: / Важно:`, für andere Sprachen `Role: / Task: / Important:` und für Qwen3 `/no_think`. Prompts mit `@Erwähnungen` überspringen den LLM-Durchlauf. Außerdem soll das Modell selbstständig nachdenken, nicht annehmen, dass es besser weiß, und bei Unklarheiten mehrere kurze Rückfragen am Ende stellen. Vage Modewörter werden durch präzise Fachbegriffe ersetzt und die Rolle wird konkreter, ohne Details zu erfinden. Wenn der Input Verbote enthält, kommen sie in eine letzte Zeile `Avoid:` nach `Important:`, und innerhalb der Zeilen können kurze Unterkategorien entstehen.
+
+- Sitzungsnotizen: die letzten Nachrichten von Benutzer und Assistent werden zu einem kurzen Block verdichtet, Geheimnisse entfernt, und das Modell darf nur dort genannte Fakten übernehmen. Fehlt die Sitzungs-API oder schlägt sie fehl, läuft die Verbesserung ohne Notizen weiter.
+
+- Lange Prompts: über `detailedThreshold` poliert das Modell geordnete Teile statt des ganzen Textes. Teile dürfen nicht wachsen, Codeblöcke werden nie gesendet, und ein Teil mit geänderten Ankern wird verworfen. Aktiv mit `skipDetailed: false`.
 
 ## Sicherheit
 
@@ -110,11 +114,10 @@ Die Befehle speichern Einstellungen pro Sitzung. Plugin-Optionen lassen sich auc
 
 - Ein Ergebnis, das mehr als 10 % des Originals verliert, wird abgelehnt.
 
-- Standardmäßig werden leere Prompts, `/Befehle`, `*` und Texte über 2000 Zeichen übersprungen. Erwähnungs-Offsets werden neu zugeordnet, sonst bleibt der Prompt unverändert.
+- Standardmäßig werden leere Prompts, `/Befehle`, `*` und Texte über 2000 Zeichen übersprungen; mit `skipDetailed: false` werden lange Prompts poliert. Erwähnungs-Offsets werden neu zugeordnet, sonst bleibt der Prompt unverändert.
 
 ## Kontingentschutz
 
-Erfolgreiche Umschreibungen werden zwischengespeichert: derselbe Prompt und dasselbe Modell brauchen keinen erneuten Aufruf.
 
 Ein Limit- oder Ratenfehler startet eine 6-stündige Pause; in dieser Pause läuft nur die deterministische Bereinigung.
 

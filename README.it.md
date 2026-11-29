@@ -96,9 +96,13 @@ I comandi salvano le impostazioni per sessione. Le opzioni possono anche essere 
 
 - La pulizia deterministica rimuove caratteri invisibili, spazi e righe vuote ripetuti, preservando codice, menzioni e ancoraggi.
 
-- In modalità `llm` viene chiamato prima `ctx.experimental.generate.text`: solo il tuo testo e l'istruzione, senza il prompt di sistema di OpenCode. Una sessione temporanea è il fallback.
+- In modalità `llm` viene chiamato prima `ctx.experimental.generate.text`: solo il tuo testo e l'istruzione, senza il prompt di sistema di OpenCode e senza sessione temporanea. Una sessione temporanea è solo il fallback.
 
-- L'istruzione interna chiede tre righe con intestazioni localizzate: `Кто: / Задача: / Важно:` per input in russo, `Who: / Task: / Important:` per le altre lingue e `/no_think` per Qwen3. I prompt con `@menzioni` saltano la fase LLM.
+- L'istruzione interna chiede tre righe con intestazioni localizzate: `Роль: / Задача: / Важно:` per input in russo, `Role: / Task: / Important:` per le altre lingue e `/no_think` per Qwen3. I prompt con `@menzioni` saltano la fase LLM. Chiede inoltre al modello di ragionare autonomamente, non dare per scontato di sapere meglio e porre più brevi domande di chiarimento alla fine quando qualcosa non è chiaro. Sostituisce anche le parole vaghe di moda con termini professionali precisi e rende il ruolo più concreto senza inventare dettagli. Se l'input indica divieti, vanno in un'ultima riga `Avoid:` dopo `Important:` e sono possibili brevi sottocategorie nelle righe.
+
+- Note di sessione: gli ultimi messaggi di utente e assistente vengono compressi in un blocco breve, i segreti rimossi, e il modello può riusare solo i fatti indicati lì. Se l'API di sessione manca o fallisce, il miglioramento continua senza note.
+
+- Prompt lunghi: oltre `detailedThreshold` il modello rifinisce parti ordinate invece di riscrivere tutto. Le parti non possono crescere, i blocchi di codice non vengono mai inviati e una parte con ancore modificate viene scartata. Si attiva con `skipDetailed: false`.
 
 ## Sicurezza
 
@@ -110,11 +114,10 @@ I comandi salvano le impostazioni per sessione. Le opzioni possono anche essere 
 
 - Una riscrittura che perde oltre il 10% del testo originale viene rifiutata.
 
-- Per impostazione predefinita vengono saltati prompt vuoti, `/comandi`, prefisso `*` e testi oltre 2000 caratteri. Gli offset delle menzioni vengono ricalcolati, altrimenti il prompt resta invariato.
+- Per impostazione predefinita vengono saltati prompt vuoti, `/comandi`, prefisso `*` e testi oltre 2000 caratteri; imposta `skipDetailed: false` per rifinire i prompt lunghi. Gli offset delle menzioni vengono ricalcolati, altrimenti il prompt resta invariato.
 
 ## Protezione della quota
 
-Le riscritture riuscite sono memorizzate nella cache: stesso prompt e stesso modello riutilizzano il risultato senza nuova chiamata.
 
 Un errore di limite o frequenza avvia una pausa di 6 ore; durante la pausa funziona solo la pulizia deterministica.
 

@@ -51,22 +51,36 @@ interface Harness {
   notices: Notice[]
   createdSessions: CreatedSession[]
   oneShotCalls: { count: number; prompt?: string }
+  contextCalls: { count: number }
   forcedEvents: PromptEvent[]
   setup(): Promise<void>
   prompt(text: string, files?: PromptFile[], metadata?: Record<string, unknown>): Promise<PromptEvent>
 }
 
+type GeneratedValue = string | Error | Promise<string> | ((prompt: string) => string)
+
+interface HarnessOptions {
+  contextMessages?: unknown[]
+  contextFails?: boolean
+}
+
+function resolveGenerated(generated: GeneratedValue | undefined, prompt: string): unknown {
+  return typeof generated === "function" ? generated(prompt) : generated
+}
+
 function createHarness(
   options: Record<string, unknown> = {},
-  generated?: string | Error | Promise<string>,
+  generated?: GeneratedValue,
   sessionApi = true,
-  oneShot?: string | Error | Promise<string>,
+  oneShot?: GeneratedValue,
+  harnessOptions: HarnessOptions = {},
 ): Harness {
   const storage = new Map<string, unknown>()
   const commands = new Map<string, CommandDefinition>()
   const notices: Notice[] = []
   const createdSessions: CreatedSession[] = []
   const oneShotCalls: { count: number; prompt?: string } = { count: 0 }
+  const contextCalls: { count: number } = { count: 0 }
   const forcedEvents: PromptEvent[] = []
   let promptHook: ((event: PromptEvent) => Promise<void> | void) | undefined
 
@@ -100,8 +114,9 @@ function createHarness(
               const session = createdSessions.find((item) => item.id === input.sessionID)
               if (session === undefined) throw new Error("session not found")
               session.prompt = input.prompt
-              if (generated instanceof Error) throw generated
-              return { text: (await generated) ?? "" }
+              const value = resolveGenerated(generated, input.prompt)
+              if (value instanceof Error) throw value
+              return { text: (await value) ?? "" }
             },
             remove: async (input: { sessionID: string }) => {
               const session = createdSessions.find((item) => item.id === input.sessionID)
@@ -120,6 +135,11 @@ function createHarness(
             },
           }
         : {}),
+      context: async () => {
+        contextCalls.count += 1
+        if (harnessOptions.contextFails === true) throw new Error("context unavailable")
+        return harnessOptions.contextMessages ?? []
+      },
     },
     ...(oneShot !== undefined
       ? {
@@ -128,8 +148,9 @@ function createHarness(
               text: async (input: { prompt: string }) => {
                 oneShotCalls.count += 1
                 oneShotCalls.prompt = input.prompt
-                if (oneShot instanceof Error) throw oneShot
-                return { text: (await oneShot) ?? "" }
+                const value = resolveGenerated(oneShot, input.prompt)
+                if (value instanceof Error) throw value
+                return { text: (await value) ?? "" }
               },
             },
           },
@@ -171,6 +192,7 @@ function createHarness(
     notices,
     createdSessions,
     oneShotCalls,
+    contextCalls,
     forcedEvents,
     async setup() {
       await plugin.setup(context)
@@ -285,13 +307,16 @@ test("llm mode applies a safe model rewrite", async () => {
   assert.equal(harness.createdSessions.length, 1)
   assert.deepEqual(harness.createdSessions[0]?.model, { providerID: "test", id: "cheap" })
   const servicePrompt = harness.createdSessions[0]?.prompt ?? ""
-  assert.match(servicePrompt, /^You improve a user's prompt text into a clear, well-structured brief\./)
-  assert.match(servicePrompt, /Output exactly three lines/)
-  assert.match(servicePrompt, /This is an improvement, not a summary/)
-  assert.match(servicePrompt, /Example:/)
-  assert.match(servicePrompt, /Кто:/)
-  assert.match(servicePrompt, /Задача:/)
-  assert.match(servicePrompt, /Важно:/)
+  assert.match(servicePrompt, /^You rewrite a user's prompt into a clearer, better structured brief\./)
+  assert.match(servicePrompt, /Reply with three lines/)
+  assert.match(servicePrompt, /Improve, do not summarise/)
+  assert.match(servicePrompt, /Example input:/)
+  assert.match(servicePrompt, /Роль\/Role:/)
+  assert.match(servicePrompt, /Задача\/Task:/)
+  assert.match(servicePrompt, /Важно\/Important:/)
+  assert.doesNotMatch(servicePrompt, /Кто:/)
+  assert.doesNotMatch(servicePrompt, /Who:/)
+  assert.match(servicePrompt, /Headings for this input: Role: \/ Task: \/ Important:/)
   assert.match(servicePrompt, /Hard limit: 50 characters total/)
   assert.match(servicePrompt, /\/no_think$/)
   assert.equal(harness.createdSessions[0]?.removed, true)
@@ -511,7 +536,7 @@ test("imp-model rejects an unknown variant", async () => {
   assert.equal(harness.storage.get("opencode-prompt-improvement.settings"), undefined)
 })
 
-test("identical prompts reuse the cached rewrite", async () => {
+test("identical prompts are improved again", async () => {
   const harness = createHarness(
     { mode: "llm", model: { providerID: "test", id: "cheap" } },
     "Please fix the typo in this sentence.",
@@ -523,7 +548,7 @@ test("identical prompts reuse the cached rewrite", async () => {
 
   assert.equal(first.prompt.text, "Please fix the typo in this sentence.")
   assert.equal(second.prompt.text, "Please fix the typo in this sentence.")
-  assert.equal(harness.createdSessions.length, 1)
+  assert.equal(harness.createdSessions.length, 2)
 })
 
 test("a free usage error pauses later LLM calls", async () => {
@@ -541,7 +566,7 @@ test("a free usage error pauses later LLM calls", async () => {
   assert.equal(harness.createdSessions.length, 1)
 
   await harness.commands.get("imp-status")?.execute({ sessionID: "ses_1", prompt: {} })
-  assert.match(harness.notices.at(-1)?.text ?? "", /LLM: cache 0; paused \d+m/)
+  assert.match(harness.notices.at(-1)?.text ?? "", /LLM: paused \d+m/)
 })
 
 test("imp-config reports the effective settings", async () => {
@@ -602,5 +627,109 @@ test("imp-config resets all runtime settings", async () => {
 
   assert.equal(harness.storage.get("opencode-prompt-improvement.settings"), undefined)
   assert.match(harness.notices.at(-1)?.text ?? "", /mode=deterministic/)
+})
+
+function extractChunk(prompt: string): string {
+  const match = /<<<\n([\s\S]*?)\n>>>\n\/no_think$/u.exec(prompt)
+  if (match?.[1] === undefined) throw new Error("chunk not found")
+  return match[1]
+}
+
+function buildLongPrompt(): string {
+  const lines: string[] = []
+  for (let index = 0; index < 40; index++) {
+    lines.push(
+      `пункт ${String(index + 1)}: нужно проверить настройки темы и языка и не потерять текущие значения`,
+    )
+  }
+  return lines.join("\n\n")
+}
+
+test("one-shot generation works without the session api", async () => {
+  const harness = createHarness(
+    { mode: "llm", model: { providerID: "test", id: "cheap" } },
+    undefined,
+    false,
+    "Please fix the typo in this sentence.",
+  )
+  await harness.setup()
+
+  const event = await harness.prompt("please fix teh typo in this sentence")
+  assert.equal(event.prompt.text, "Please fix the typo in this sentence.")
+  assert.equal(harness.oneShotCalls.count, 1)
+})
+
+test("session context is passed to the brief prompt", async () => {
+  const harness = createHarness(
+    { mode: "llm", model: { providerID: "test", id: "cheap" } },
+    undefined,
+    true,
+    "Please fix the typo in this sentence.",
+    {
+      contextMessages: [
+        { type: "system", text: "system instructions" },
+        { type: "user", text: "мы делаем магазин кроссовок" },
+        { type: "shell", command: "ls" },
+        {
+          type: "assistant",
+          content: [{ type: "text", text: "Использую каталог товаров и корзину" }],
+        },
+      ],
+    },
+  )
+  await harness.setup()
+
+  await harness.prompt("please fix teh typo in this sentence")
+
+  const servicePrompt = harness.oneShotCalls.prompt ?? ""
+  assert.match(servicePrompt, /Session notes \(facts you may reuse, nothing else\):/)
+  assert.match(servicePrompt, /User: мы делаем магазин кроссовок/)
+  assert.match(servicePrompt, /Assistant: Использую каталог товаров и корзину/)
+  assert.doesNotMatch(servicePrompt, /system instructions/)
+  assert.equal(harness.contextCalls.count, 1)
+})
+
+test("a broken context loader does not break the improvement", async () => {
+  const harness = createHarness(
+    { mode: "llm", model: { providerID: "test", id: "cheap" } },
+    undefined,
+    true,
+    "Please fix the typo in this sentence.",
+    { contextFails: true },
+  )
+  await harness.setup()
+
+  const event = await harness.prompt("please fix teh typo in this sentence")
+  assert.equal(event.prompt.text, "Please fix the typo in this sentence.")
+  assert.doesNotMatch(harness.oneShotCalls.prompt ?? "", /Session notes/)
+})
+
+test("long prompts are polished when skipDetailed is false", async () => {
+  const original = buildLongPrompt()
+  const harness = createHarness(
+    { mode: "llm", model: { providerID: "test", id: "cheap" }, skipDetailed: false },
+    (prompt) => extractChunk(prompt).replaceAll("нужно проверить", "проверь"),
+  )
+  await harness.setup()
+
+  const event = await harness.prompt(original)
+  assert.notEqual(event.prompt.text, original)
+  assert.match(event.prompt.text, /проверь настройки темы/)
+  assert.doesNotMatch(event.prompt.text, /нужно проверить/)
+  assert.ok(harness.createdSessions[0]?.prompt !== undefined)
+  assert.ok(harness.createdSessions.length >= 1)
+  assert.equal(harness.notices.filter((notice) => notice.text.startsWith("LLM pass failed")).length, 0)
+})
+
+test("long prompts still skip the model when skipDetailed is true", async () => {
+  const harness = createHarness(
+    { mode: "llm", model: { providerID: "test", id: "cheap" } },
+    "unused",
+  )
+  await harness.setup()
+
+  const event = await harness.prompt(buildLongPrompt())
+  assert.equal(harness.createdSessions.length, 0)
+  assert.match(event.prompt.text, /нужно проверить/)
 })
 

@@ -96,9 +96,13 @@ Les commandes enregistrent les réglages par session. Les options peuvent aussi 
 
 - Le nettoyage déterministe supprime les caractères invisibles, les espaces et lignes vides répétés, et préserve le code, les mentions et les ancres.
 
-- En mode `llm`, `ctx.experimental.generate.text` est appelé en premier : seulement votre texte et l'instruction, sans le prompt système d'OpenCode. Une session temporaire sert de repli.
+- En mode `llm`, `ctx.experimental.generate.text` est appelé en premier : seulement votre texte et l'instruction, sans le prompt système d'OpenCode et sans session temporaire. Une session temporaire ne sert que de repli.
 
-- L'instruction interne demande trois lignes avec des titres localisés : `Кто: / Задача: / Важно:` pour une entrée russe, `Who: / Task: / Important:` pour les autres langues, et `/no_think` pour Qwen3. Les prompts avec `@mentions` ignorent la phase LLM.
+- L'instruction interne demande trois lignes avec des titres localisés : `Роль: / Задача: / Важно:` pour une entrée russe, `Role: / Task: / Important:` pour les autres langues, et `/no_think` pour Qwen3. Les prompts avec `@mentions` ignorent la phase LLM. Il demande aussi au modèle de réfléchir par lui-même, de ne pas supposer qu'il sait mieux et de poser plusieurs courtes questions de clarification à la fin en cas de doute. Il remplace également les mots à la mode vagues par des termes professionnels précis et rend le rôle plus concret sans inventer de détails. Si l'entrée contient des interdits, ils figurent dans une dernière ligne `Avoid:` après `Important:` et de courtes sous-catégories peuvent être créées dans les lignes.
+
+- Notes de session : les derniers messages de l'utilisateur et de l'assistant sont compressés en un bloc court, les secrets sont retirés, et le modèle ne peut réutiliser que les faits qui y figurent. Si l'API de session manque ou échoue, l'amélioration continue sans notes.
+
+- Prompts longs : au-delà de `detailedThreshold`, le modèle polit des parties ordonnées au lieu de tout réécrire. Les parties ne peuvent pas grandir, les blocs de code ne sont jamais envoyés, et une partie dont les ancres changent est écartée. À activer avec `skipDetailed: false`.
 
 ## Sécurité
 
@@ -110,11 +114,10 @@ Les commandes enregistrent les réglages par session. Les options peuvent aussi 
 
 - Une réécriture qui perd plus de 10 % du texte d'origine est rejetée.
 
-- Par défaut, les prompts vides, les `/commandes`, le préfixe `*` et les textes de plus de 2000 caractères sont ignorés. Les décalages des mentions sont recalculés, sinon le prompt reste inchangé.
+- Par défaut, les prompts vides, les `/commandes`, le préfixe `*` et les textes de plus de 2000 caractères sont ignorés ; mettez `skipDetailed: false` pour polir les prompts longs. Les décalages des mentions sont recalculés, sinon le prompt reste inchangé.
 
 ## Protection du quota
 
-Les réécritures réussies sont mises en cache : le même prompt et le même modèle réutilisent le résultat sans nouvel appel.
 
 Une erreur de limite ou de débit déclenche une pause de 6 heures ; pendant cette pause, seul le nettoyage déterministe s'exécute.
 

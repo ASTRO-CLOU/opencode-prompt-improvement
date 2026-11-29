@@ -2,74 +2,64 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createPromptBudget } from "../src/budget.ts"
 
-function createStorage(initial?: unknown): { storage: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<void> }; values: Map<string, unknown> } {
+function createStorage(initial?: Record<string, unknown>) {
   const values = new Map<string, unknown>()
-  if (initial !== undefined) values.set("opencode-prompt-improvement.budget", initial)
+  if (initial !== undefined) {
+    for (const [key, value] of Object.entries(initial)) values.set(key, value)
+  }
   return {
     values,
-    storage: {
-      get: async (key) => values.get(key),
-      set: async (key, value) => void values.set(key, value),
+    async get(key: string) {
+      return values.get(key)
+    },
+    async set(key: string, value: unknown) {
+      values.set(key, value)
+    },
+    async remove(key: string) {
+      values.delete(key)
     },
   }
 }
 
 const model = { providerID: "test", id: "cheap" }
 
-test("successful rewrites are cached for identical prompts", async () => {
-  const { storage } = createStorage()
-  const budget = createPromptBudget(storage)
-
-  const first = await budget.prepare("same prompt", model)
-  assert.equal(first.kind, "run")
-  await budget.recordSuccess("same prompt", model, "Better prompt")
-
-  const second = await budget.prepare("same prompt", model)
-  assert.deepEqual(second, { kind: "cache", text: "Better prompt" })
-})
-
-test("a different variant does not reuse the cached rewrite", async () => {
-  const { storage } = createStorage()
-  const budget = createPromptBudget(storage)
-  await budget.prepare("same prompt", model)
-  await budget.recordSuccess("same prompt", model, "Better prompt")
-
-  const decision = await budget.prepare("same prompt", { ...model, variant: "none" })
-  assert.equal(decision.kind, "run")
-})
-
 test("free usage errors start a cooldown", async () => {
-  const { storage } = createStorage()
+  const storage = createStorage()
   const budget = createPromptBudget(storage)
-  await budget.prepare("first", model)
 
-  await budget.recordFailure(
-    new Error("Free usage limit reached. subscribe to OpenCode Go"),
-  )
+  await budget.recordFailure(new Error("Free usage limit reached"))
+  const decision = await budget.prepare("some prompt", model)
 
-  const decision = await budget.prepare("second", model)
   assert.equal(decision.kind, "skip")
-  assert.match(decision.reason, /^cooldown/)
+  assert.match(decision.reason ?? "", /cooldown/)
 })
 
 test("unknown errors do not start a cooldown", async () => {
-  const { storage } = createStorage()
+  const storage = createStorage()
   const budget = createPromptBudget(storage)
-  await budget.prepare("first", model)
 
-  await budget.recordFailure(new Error("Model not found"))
+  await budget.recordFailure(new Error("network down"))
+  const decision = await budget.prepare("some prompt", model)
 
-  assert.equal((await budget.prepare("second", model)).kind, "run")
+  assert.equal(decision.kind, "run")
 })
 
-test("status reports cache and cooldown", async () => {
-  const { storage } = createStorage({
-    cache: { abc: { text: "Better", createdAt: 1 } },
-    cooldownUntil: Date.now() + 3_600_000,
+test("status reports cooldown", async () => {
+  const storage = createStorage({
+    "opencode-prompt-improvement.budget": { cooldownUntil: Date.now() + 60_000 },
   })
   const budget = createPromptBudget(storage)
 
-  const status = await budget.status()
-  assert.match(status.summary, /cache 1/)
-  assert.match(status.summary, /paused \d+m/)
+  assert.match((await budget.status()).summary, /paused \d+m/)
+})
+
+test("reset clears the cooldown", async () => {
+  const storage = createStorage({
+    "opencode-prompt-improvement.budget": { cooldownUntil: Date.now() + 60_000 },
+  })
+  const budget = createPromptBudget(storage)
+
+  await budget.reset()
+
+  assert.equal((await budget.prepare("some prompt", model)).kind, "run")
 })

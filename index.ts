@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 import { createPromptBudget } from "./src/budget.ts"
+import { collectSessionContext } from "./src/context.ts"
 import { createToggle, FORCE_PROMPT_PREFIX } from "./src/control.ts"
 import {
   findModel,
@@ -126,12 +127,12 @@ export default Plugin.define({
     }
 
     const generate: GenerateTextFn | undefined =
-      createSession === undefined || generateInSession === undefined || removeSession === undefined
+      generateText === undefined &&
+      (createSession === undefined || generateInSession === undefined || removeSession === undefined)
         ? undefined
         : async (input, requestOptions) => {
             const decision = await budget.prepare(input.prompt, input.model)
-            if (decision.kind === "cache") return { text: decision.text }
-            if (decision.kind === "skip") throw new Error(`LLM skipped: ${decision.reason}`)
+                  if (decision.kind === "skip") throw new Error(`LLM skipped: ${decision.reason}`)
 
             try {
               const result = await runGeneration(input, requestOptions)
@@ -167,6 +168,17 @@ export default Plugin.define({
         !hasMentions,
         (error) => reportLlmError(event.sessionID, error),
         forced,
+        {
+          loadContext:
+            typeof ctx.session.context === "function"
+              ? () =>
+                  collectSessionContext({
+                    sessionID: event.sessionID,
+                    loader: ctx.session,
+                    exclude: original,
+                  })
+              : undefined,
+        },
       )
       if (refinement === undefined || refinement.text === original) return
 

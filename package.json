@@ -1,7 +1,7 @@
 {
   "name": "opencode-prompt-improvement",
   "version": "0.0.1",
-  "description": "OpenCode V2 plugin that tidies prompt text on send. No new requirements, no model calls by default.",
+  "description": "OpenCode V2 plugin that rewrites prompts into clearer, better structured briefs with safe, topic-grounded details and optional LLM refinement.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ASTRO-CLOU/opencode-prompt-improvement.git"
@@ -23,7 +23,8 @@
     "dist",
     "vite.config.ts",
     "LICENSE",
-    "README*.md"
+    "README*.md",
+    "assets/banner.png"
   ],
   "scripts": {
     "test": "node --test",

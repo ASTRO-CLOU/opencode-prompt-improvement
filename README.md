@@ -96,9 +96,13 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 - Deterministic cleanup removes zero-width characters, collapses repeated spaces and blank lines, and preserves code, mentions and anchors.
 
-- In `llm` mode the plugin calls `ctx.experimental.generate.text` first: only your text and the rewrite instruction, no OpenCode system prompt. A temporary session is used as fallback.
+- In `llm` mode the plugin calls `ctx.experimental.generate.text` first: only your text and the rewrite instruction, no OpenCode system prompt and no temporary session. A temporary session is used only as a fallback.
 
-- The internal prompt asks for three lines with localized headings: `Кто: / Задача: / Важно:` for Russian input, `Who: / Task: / Important:` for other languages, plus `/no_think` for Qwen3. Prompts with `@mentions` skip the LLM pass.
+- The internal prompt asks for three lines with localized headings: `Роль: / Задача: / Важно:` for Russian input, `Role: / Task: / Important:` for other languages, plus `/no_think` for Qwen3. Prompts with `@mentions` skip the LLM pass. It also asks the model to think things through itself, not assume it knows better, and ask several short clarifying questions at the end when something is unclear. It also replaces vague hype words with precise professional terms and makes the role concrete without inventing details. If the input states prohibitions, they go into a final `Avoid:` line after `Important:`, and the model may create short labelled subcategories inside those lines.
+
+- Session notes: the last few user and assistant messages are compressed into one short block, secrets are removed, and the model may reuse only facts stated there. If the session API is missing or fails, improvement continues without notes.
+
+- Long prompts: above `detailedThreshold` the model polishes ordered chunks instead of rewriting everything. Chunks may not grow, code blocks are never sent, and a chunk that changes anchors is discarded. Enable it with `skipDetailed: false`.
 
 ## Safety
 
@@ -110,11 +114,10 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 - A rewrite that drops more than 10% of the original text is rejected.
 
-- Empty prompts, `/commands`, `*` prefixes and prompts over 2000 characters are skipped by default. Mention offsets are remapped or the prompt is left unchanged.
+- Empty prompts, `/commands`, `*` prefixes and prompts over 2000 characters are skipped by default; set `skipDetailed: false` to polish long prompts. Mention offsets are remapped or the prompt is left unchanged.
 
 ## Quota protection
 
-Successful rewrites are cached: the same prompt and model reuse the result without a network call.
 
 A free-limit or rate-limit error starts a 6-hour pause; only deterministic cleanup runs during the pause.
 

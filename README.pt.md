@@ -96,9 +96,13 @@ Os comandos salvam configurações por sessão. As opções também podem ser de
 
 - A limpeza determinística remove caracteres invisíveis, espaços e linhas em branco repetidos, preservando código, menções e âncoras.
 
-- No modo `llm`, primeiro é chamado `ctx.experimental.generate.text`: apenas seu texto e a instrução, sem o prompt de sistema do OpenCode. Uma sessão temporária é o fallback.
+- No modo `llm`, primeiro é chamado `ctx.experimental.generate.text`: apenas seu texto e a instrução, sem o prompt de sistema do OpenCode e sem sessão temporária. Uma sessão temporária é apenas o fallback.
 
-- A instrução interna pede três linhas com títulos localizados: `Кто: / Задача: / Важно:` para entradas em russo, `Who: / Task: / Important:` para outros idiomas e `/no_think` para Qwen3. Prompts com `@menções` ignoram a etapa LLM.
+- A instrução interna pede três linhas com títulos localizados: `Роль: / Задача: / Важно:` para entradas em russo, `Role: / Task: / Important:` para outros idiomas e `/no_think` para Qwen3. Prompts com `@menções` ignoram a etapa LLM. Também pede ao modelo que pense por si mesmo, não presuma que sabe mais e faça várias perguntas curtas de esclarecimento no final quando algo não estiver claro. Também substitui palavras vagas da moda por termos profissionais precisos e torna o papel mais concreto sem inventar detalhes. Se a entrada indicar proibições, elas vão para uma última linha `Avoid:` depois de `Important:` e podem ser criadas subcategorias curtas nas linhas.
+
+- Notas de sessão: as últimas mensagens do usuário e do assistente são comprimidas em um bloco curto, os segredos são removidos, e o modelo só pode reutilizar os fatos ali indicados. Se a API de sessão faltar ou falhar, a melhoria continua sem notas.
+
+- Prompts longos: acima de `detailedThreshold` o modelo refina partes ordenadas em vez de reescrever tudo. As partes não podem crescer, blocos de código nunca são enviados e uma parte com âncoras alteradas é descartada. Ative com `skipDetailed: false`.
 
 ## Segurança
 
@@ -110,11 +114,10 @@ Os comandos salvam configurações por sessão. As opções também podem ser de
 
 - Uma reescrita que perde mais de 10% do texto original é rejeitada.
 
-- Por padrão, prompts vazios, `/comandos`, prefixo `*` e textos com mais de 2000 caracteres são ignorados. Os deslocamentos das menções são recalculados ou o prompt fica intacto.
+- Por padrão, prompts vazios, `/comandos`, prefixo `*` e textos com mais de 2000 caracteres são ignorados; use `skipDetailed: false` para refinar prompts longos. Os deslocamentos das menções são recalculados ou o prompt fica intacto.
 
 ## Proteção da cota
 
-Reescritas bem-sucedidas ficam em cache: o mesmo prompt e modelo reaproveitam o resultado sem nova chamada.
 
 Um erro de limite ou taxa inicia uma pausa de 6 horas; durante a pausa, apenas a limpeza determinística atua.
 
