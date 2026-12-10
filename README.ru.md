@@ -82,7 +82,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 | Параметр | По умолчанию | Смысл |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (только очистка пробелов), `math` (структурирование по правилам без вызовов модели; синоним `structured`) или `llm` (переписывание моделью с откатом на `math` и `deterministic`) |
+| `mode` | `math` | `deterministic` (только очистка пробелов), `math` (структурирование по правилам без вызовов модели; синоним `structured`) или `llm` (переписывание моделью с откатом на `math` и `deterministic`) |
 | `model` | none | Обязательно для `llm`: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.5` | Максимальный рост содержимого, 0–1 |
 | `skipCommands` | `true` | Пропускать промпты, начинающиеся с `/` |

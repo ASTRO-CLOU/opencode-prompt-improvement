@@ -82,7 +82,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 | الخيار | الافتراضي | المعنى |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (بدون استدعاءات نموذج) أو `llm` (إعادة كتابة مع بديل) |
+| `mode` | `math` | `deterministic` (تنظيف المسافات فقط)، `math` (هيكلة قائمة على القواعد دون استدعاء نموذج؛ الاسم البديل `structured`) أو `llm` (إعادة كتابة بالنموذج مع بديل `math` و`deterministic`) |
 | `model` | none | مطلوب لـ `llm`: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | الحد الأقصى لنمو الطول، 0–1 |
 | `skipCommands` | `true` | تخطي المطالبات التي تبدأ بـ `/` |

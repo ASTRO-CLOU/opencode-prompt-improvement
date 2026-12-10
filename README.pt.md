@@ -82,7 +82,7 @@ Os comandos salvam configurações por sessão. As opções também podem ser de
 
 | Opção | Padrão | Significado |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (sem chamadas ao modelo) ou `llm` (reescrita com fallback) |
+| `mode` | `math` | `deterministic` (apenas limpeza de espaços), `math` (estruturação por regras sem chamadas ao modelo; alias `structured`) ou `llm` (reescrita pelo modelo com fallback para `math` e `deterministic`) |
 | `model` | none | Obrigatório para `llm`: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | Crescimento máximo do tamanho, 0–1 |
 | `skipCommands` | `true` | Ignorar prompts que começam com `/` |

@@ -82,7 +82,7 @@ Die Befehle speichern Einstellungen pro Sitzung. Plugin-Optionen lassen sich auc
 
 | Option | Standard | Bedeutung |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (keine Modellaufrufe) oder `llm` (Umschreiben mit Fallback) |
+| `mode` | `math` | `deterministic` (nur Leerzeichen-Bereinigung), `math` (regelbasierte Strukturierung ohne Modellaufrufe; Alias `structured`) oder `llm` (Umschreiben durch das Modell mit Fallback auf `math` und `deterministic`) |
 | `model` | none | Für `llm` erforderlich: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | Maximales Längenwachstum, 0–1 |
 | `skipCommands` | `true` | Prompts überspringen, die mit `/` beginnen |

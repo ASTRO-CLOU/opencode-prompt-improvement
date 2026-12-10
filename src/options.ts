@@ -1,7 +1,7 @@
 import type { ModelRef, RefineOptions, RefineMode } from "./types.ts"
 
 export const DEFAULT_OPTIONS: RefineOptions = {
-  mode: "deterministic",
+  mode: "math",
   maxGrowth: 0.5,
   skipCommands: true,
   skipDetailed: true,

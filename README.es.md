@@ -82,7 +82,7 @@ Los comandos guardan la configuración por sesión. Las opciones también pueden
 
 | Opción | Valor por defecto | Significado |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (sin llamadas al modelo) o `llm` (reescritura con respaldo) |
+| `mode` | `math` | `deterministic` (solo limpieza de espacios), `math` (estructuración por reglas sin llamadas al modelo; alias `structured`) o `llm` (reescritura con el modelo y respaldo en `math` y `deterministic`) |
 | `model` | none | Obligatorio para `llm`: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | Crecimiento máximo de longitud, 0–1 |
 | `skipCommands` | `true` | Omitir prompts que empiezan por `/` |

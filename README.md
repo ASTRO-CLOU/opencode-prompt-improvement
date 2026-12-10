@@ -82,7 +82,7 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (whitespace cleanup only), `math` (rule-based structuring, no model calls; alias `structured`) or `llm` (model rewrite with `math` and `deterministic` fallback) |
+| `mode` | `math` | `deterministic` (whitespace cleanup only), `math` (rule-based structuring, no model calls; alias `structured`) or `llm` (model rewrite with `math` and `deterministic` fallback) |
 | `model` | none | Required for `llm`: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.5` | Maximum content growth, 0–1 |
 | `skipCommands` | `true` | Skip prompts that start with `/` |

@@ -82,7 +82,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 | 选项 | 默认值 | 含义 |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic`（不调用模型）或 `llm`（改写并带回退） |
+| `mode` | `math` | `deterministic`（仅清理空白），`math`（基于规则的结构化，不调用模型；别名 `structured`）或 `llm`（模型改写，回退到 `math` 和 `deterministic`） |
 | `model` | none | `llm` 必需：`{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | 输出长度最大增长，0–1 |
 | `skipCommands` | `true` | 跳过以 `/` 开头的提示词 |

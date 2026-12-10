@@ -82,7 +82,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 | विकल्प | डिफ़ॉल्ट | अर्थ |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (मॉडल कॉल नहीं) या `llm` (फ़ॉलबैक के साथ पुनर्लेखन) |
+| `mode` | `math` | `deterministic` (केवल स्पेस की सफ़ाई), `math` (नियम-आधारित संरचना, मॉडल कॉल नहीं; उपनाम `structured`) या `llm` (मॉडल से पुनर्लेखन, `math` और `deterministic` पर फ़ॉलबैक) |
 | `model` | none | `llm` के लिए आवश्यक: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | आउटपुट लंबाई की अधिकतम वृद्धि, 0–1 |
 | `skipCommands` | `true` | `/` से शुरू होने वाले प्रॉम्प्ट छोड़ें |

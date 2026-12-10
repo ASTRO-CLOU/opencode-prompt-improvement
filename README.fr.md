@@ -82,7 +82,7 @@ Les commandes enregistrent les réglages par session. Les options peuvent aussi 
 
 | Option | Valeur par défaut | Signification |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (aucun appel modèle) ou `llm` (réécriture avec repli) |
+| `mode` | `math` | `deterministic` (nettoyage des espaces uniquement), `math` (structuration par règles sans appel modèle ; alias `structured`) ou `llm` (réécriture par le modèle avec repli sur `math` et `deterministic`) |
 | `model` | none | Obligatoire pour `llm` : `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | Croissance maximale de la longueur, 0–1 |
 | `skipCommands` | `true` | Ignorer les prompts commençant par `/` |

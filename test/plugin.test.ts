@@ -573,7 +573,7 @@ test("imp-config reports the effective settings", async () => {
   await harness.commands.get("imp-config")?.execute({ sessionID: "ses_1", prompt: {} })
 
   const report = harness.notices.at(-1)?.text ?? ""
-  assert.match(report, /mode=deterministic/)
+  assert.match(report, /mode=math/)
   assert.match(report, /model=not set/)
   assert.match(report, /maxGrowth=0\.5/)
   assert.match(report, /skipCommands=true/)
@@ -623,7 +623,7 @@ test("imp-config resets all runtime settings", async () => {
   await command?.execute({ sessionID: "ses_1", prompt: { text: "reset" } })
 
   assert.equal(harness.storage.get("opencode-prompt-improvement.settings"), undefined)
-  assert.match(harness.notices.at(-1)?.text ?? "", /mode=deterministic/)
+  assert.match(harness.notices.at(-1)?.text ?? "", /mode=math/)
 })
 
 function extractChunk(prompt: string): string {

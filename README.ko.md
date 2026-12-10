@@ -82,7 +82,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 
 | 옵션 | 기본값 | 의미 |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic`(모델 호출 없음) 또는 `llm`(대체 기능이 있는 재작성) |
+| `mode` | `math` | `deterministic`(공백 정리만), `math`(규칙 기반 구조화, 모델 호출 없음; 별칭 `structured`) 또는 `llm`(모델 재작성, `math`와 `deterministic`으로 대체) |
 | `model` | none | `llm`에 필요: `{ providerID, id, variant? }` |
 | `maxGrowth` | `0.4` | 출력 길이 최대 증가율, 0–1 |
 | `skipCommands` | `true` | `/`로 시작하는 프롬프트 건너뛰기 |
