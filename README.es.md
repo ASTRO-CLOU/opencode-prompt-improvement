@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.3-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-Ejecuta `/reload` en OpenCode tras la instalación. Para fijar una versión: `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`.
+Ejecuta `/reload` en OpenCode tras la instalación. Para fijar una versión: `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.3`.
 
 ## Comandos
 

@@ -1,6 +1,7 @@
 import { refineWithModel, type LlmMode } from "./llm.ts"
 import { normalizeText } from "./normalize.ts"
-import { isAcceptable, isChunkAcceptable, isSafeRewrite, keepsContent } from "./validate.ts"
+import { buildStructuredPrompt, type StructuredPrompt } from "./structure.ts"
+import { isAcceptable, isChunkAcceptable, isFaithfulRewrite, isSafeRewrite } from "./validate.ts"
 import type { GenerateTextFn, ModelRef, Refinement, RefineOptions } from "./types.ts"
 
 const MAX_POLISH_CHUNKS = 8
@@ -260,6 +261,61 @@ async function loadContext(extras: RefineExtras): Promise<string | undefined> {
   }
 }
 
+interface RewriteInput {
+  draft: StructuredPrompt | undefined
+  extras: RefineExtras
+  onError: ((error: unknown) => Promise<void> | void) | undefined
+}
+
+async function rewriteBrief(
+  text: string,
+  options: RefineOptions,
+  model: ModelRef,
+  generate: GenerateTextFn,
+  input: RewriteInput,
+): Promise<string | undefined> {
+  const context = await loadContext(input.extras)
+  const generated = await refineWithModel(generate, text, model, options.llmTimeoutMs, {
+    mode: "brief",
+    context,
+    draft: input.draft,
+  })
+  if (generated === undefined) return undefined
+  const polished = normalizeText(generated).text
+  return isFaithfulRewrite(text, polished, options, input.draft) ? polished : undefined
+}
+
+async function rewriteLong(
+  text: string,
+  options: RefineOptions,
+  model: ModelRef,
+  generate: GenerateTextFn,
+  input: RewriteInput,
+): Promise<string | undefined> {
+  const polished = await polishText(text, options, model, generate, input.onError)
+  if (polished === undefined) return undefined
+  const normalized = normalizeText(polished).text
+  return normalized !== text && isSafeRewrite(text, normalized, options) ? normalized : undefined
+}
+
+async function rewriteWithModel(
+  text: string,
+  options: RefineOptions,
+  model: ModelRef,
+  generate: GenerateTextFn,
+  input: RewriteInput,
+): Promise<string | undefined> {
+  const mode: LlmMode = text.length > options.detailedThreshold ? "polish" : "brief"
+  try {
+    return mode === "brief"
+      ? await rewriteBrief(text, options, model, generate, input)
+      : await rewriteLong(text, options, model, generate, input)
+  } catch (error) {
+    await input.onError?.(error)
+    return undefined
+  }
+}
+
 export async function refinePrompt(
   text: string,
   options: RefineOptions,
@@ -272,53 +328,27 @@ export async function refinePrompt(
   if (shouldSkip(text, options, force)) return undefined
 
   const deterministic = normalizeText(text)
-  let candidate = deterministic.text
+  const draft =
+    options.mode === "deterministic"
+      ? undefined
+      : buildStructuredPrompt(deterministic.text, options.maxGrowth)
 
-  if (options.mode === "llm" && allowLlm && options.model && generate) {
-    const model = options.model
-    const mode: LlmMode = text.length > options.detailedThreshold ? "polish" : "brief"
-
-    try {
-      if (mode === "brief") {
-        const context = await loadContext(extras)
-        const generated = await refineWithModel(generate, text, model, options.llmTimeoutMs, {
-          mode,
-          context,
+  const rewritten =
+    options.mode === "llm" && allowLlm && options.model && generate
+      ? await rewriteWithModel(deterministic.text, options, options.model, generate, {
+          draft,
+          extras,
+          onError,
         })
-        if (generated !== undefined) {
-          const polished = normalizeText(generated).text
-          if (keepsContent(text, polished) && isSafeRewrite(text, polished, options)) {
-            candidate = polished
-          }
-        }
-      } else {
-        const polished = await polishText(text, options, model, generate, onError)
-        if (polished !== undefined) {
-          const normalized = normalizeText(polished).text
-          if (normalized !== deterministic.text && isSafeRewrite(text, normalized, options)) {
-            candidate = normalized
-          }
-        }
-      }
-    } catch (error) {
-      await onError?.(error)
-      candidate = deterministic.text
-    }
+      : undefined
+
+  const improved = rewritten ?? draft?.text
+  if (improved !== undefined && improved !== text) {
+    return { text: improved, offsets: identityOffsets(text.length) }
   }
 
-  if (candidate === text) return undefined
-
-  if (!isAcceptable(text, candidate, options)) {
-    if (candidate === deterministic.text) return undefined
-    if (deterministic.text === text || !isAcceptable(text, deterministic.text, options)) {
-      return undefined
-    }
-    return deterministic
+  if (deterministic.text === text || !isAcceptable(text, deterministic.text, options)) {
+    return undefined
   }
-
-  if (candidate !== deterministic.text) {
-    return { text: candidate, offsets: identityOffsets(text.length) }
-  }
-
   return deterministic
 }

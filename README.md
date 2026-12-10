@@ -7,7 +7,7 @@
 [![CI](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml/badge.svg)](https://github.com/ASTRO-CLOU/opencode-prompt-improvement/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenCode V2](https://img.shields.io/badge/OpenCode-V2-7C3AED)](https://opencode.ai)
-[![Version](https://img.shields.io/badge/version-0.0.2-emerald.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.0.3-emerald.svg)](package.json)
 
 [English](README.md) | [Русский](README.ru.md) | [العربية](README.ar.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [Italiano](README.it.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [中文](README.zh.md)
 
@@ -38,7 +38,7 @@ opencode plugin add github:ASTRO-CLOU/opencode-prompt-improvement
 }
 ```
 
-Run `/reload` in OpenCode after installation. To pin a release, use `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.2`.
+Run `/reload` in OpenCode after installation. To pin a release, use `github:ASTRO-CLOU/opencode-prompt-improvement#v0.0.3`.
 
 ## Commands
 
@@ -54,7 +54,7 @@ All commands report through notifications and never start an agent.
 | `/imp-force <prompt>` | Improve one prompt once, even when improvement is off |
 | `/imp-config [key value]` | Show or change runtime settings |
 
-`/imp-config` shows the current values, changes one setting, or clears all overrides with `reset`. Use `clear` as the value to remove a single override. Keys: `mode`, `model`, `maxGrowth`, `skipCommands`, `skipDetailed`, `detailedThreshold`, `llmTimeoutMs`.
+`/imp-config` shows the current values, changes one setting, or clears all overrides with `reset`. Use `clear` as the value to remove a single override. Keys: `mode`, `model`, `maxGrowth`, `skipCommands`, `skipDetailed`, `detailedThreshold`, `llmTimeoutMs`. Example: `/imp-config mode math` turns on rule-based improvement without any model.
 
 `/imp-force` re-sends your text through the prompt hook with an internal marker. It ignores the on/off switch and skip rules, but keeps every safety check. The marker never reaches the model or the transcript.
 
@@ -82,9 +82,9 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `mode` | `deterministic` | `deterministic` (no model calls) or `llm` (model rewrite with fallback) |
+| `mode` | `deterministic` | `deterministic` (whitespace cleanup only), `math` (rule-based structuring, no model calls; alias `structured`) or `llm` (model rewrite with `math` and `deterministic` fallback) |
 | `model` | none | Required for `llm`: `{ providerID, id, variant? }` |
-| `maxGrowth` | `0.4` | Maximum output length growth, 0–1 |
+| `maxGrowth` | `0.5` | Maximum content growth, 0–1 |
 | `skipCommands` | `true` | Skip prompts that start with `/` |
 | `skipDetailed` | `true` | Skip long or already structured prompts |
 | `detailedThreshold` | `2000` | Character count considered long |
@@ -96,9 +96,13 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 - Deterministic cleanup removes zero-width characters, collapses repeated spaces and blank lines, and preserves code, mentions and anchors.
 
-- In `llm` mode the plugin calls `ctx.experimental.generate.text` first: only your text and the rewrite instruction, no OpenCode system prompt and no temporary session. A temporary session is used only as a fallback.
+- `math` mode works without any model, in a few milliseconds. It splits the prompt into clauses, detects the language (12 languages), the task type (code, debug, review, math, analysis, writing, translation, explanation, extraction, planning, design, research) and the topic, then builds a brief that fits the task: a role only when the prompt supports it, numbered actions in your order, details under a task-specific heading (for example `Условие:` for math, `Requirements:` for code), answer format and an `Avoid:` line for prohibitions. Greetings, flattery and hype words are removed; paths, numbers, code and `@mentions` stay exactly as written. The result is used only if every meaningful word of your prompt is still there.
 
-- The internal prompt asks for three main lines with localized headings: `Роль: / Задача: / Важно:` for Russian input, `Role: / Task: / Important:` for other languages, plus `/no_think` for Qwen3. Prompts with `@mentions` skip the LLM pass. It also asks the model to think things through itself, not assume it knows better, and ask several short clarifying questions at the end when something is unclear. It also replaces vague hype words with precise professional terms and makes the role concrete without inventing details. If the input states prohibitions, they go into a final `Avoid:` line after `Important:`, and the model may create short labelled subcategories inside those lines.
+- In `llm` mode the rule-based draft and the analysis are sent to the model together with your prompt, so it only has to polish the wording. The plugin calls `ctx.experimental.generate.text` first (with native cancellation and the model variant); a temporary session is used only as a fallback, with temperature `0.2`.
+
+- Meaning protection: a model rewrite is rejected if it loses more than 30% of your content words, drops a negation or prohibition, adds new paths, numbers or names, or brings in too many new words. Then the `math` draft is used, and after that plain cleanup. Prompts with `@mentions` are improved too: mentions are moved to their new positions.
+
+- Identical prompts in one session reuse the cached result, so repeated submissions do not call the model again.
 
 - Session notes: the last few user and assistant messages are compressed into one short block, secrets are removed, and the model may reuse only facts stated there. If the session API is missing or fails, improvement continues without notes.
 
@@ -108,18 +112,18 @@ Settings are stored per session by the plugin commands. Plugin options can also 
 
 - Every path, URL, number, identifier, backticked fragment and `@mention` must survive. New ones are rejected.
 
-- Output may be at most 40% longer than the input by default; the limit is controlled by `maxGrowth` (0–1).
+- Content may grow by at most 50% by default (headings are not counted in `math` mode); the limit is controlled by `maxGrowth` (0–1).
 
 - Fenced code is never touched; inline code changes reject the edit.
 
-- In brief mode a rewrite that drops more than 10% of the original text is rejected; when polishing long prompts, each part must stay within 80–112% of its original length.
+- In brief mode a rewrite that changes the meaning is rejected (see meaning protection above); when polishing long prompts, each part must stay within 80–112% of its original length.
 
 - Empty prompts, `/commands`, `*` prefixes and prompts over 2000 characters are skipped by default; set `skipDetailed: false` to polish long prompts. Mention offsets are remapped or the prompt is left unchanged.
 
 ## Quota protection
 
 
-A free-limit or rate-limit error starts a 6-hour pause; only deterministic cleanup runs during the pause.
+A free-limit or rate-limit error starts a 6-hour pause; only rule-based improvement runs during the pause.
 
 Use `/imp-model off` to keep cleanup without model calls, or `/imp-off` to disable the plugin.
 
@@ -203,7 +207,7 @@ On an 8 GB card, 8K–16K context is enough for this plugin. A 128K context need
 | --- | --- |
 | Plugin missing from `opencode plugin list` | Re-run install and check GitHub access; use an authenticated URL for a private fork. |
 | Commands work, no toasts | Put the plugin in the global config and run `/reload`. |
-| LLM mode changes nothing | Check `/imp-model status`; pick another model via `/imp-models` and `/imp-model provider/id#variant`. Remove `@mentions`. |
+| LLM mode changes nothing | Check `/imp-model status`; pick another model via `/imp-models` and `/imp-model provider/id#variant`. If the model keeps changing the meaning, its rewrite is rejected and the `math` draft is used instead. |
 | Local model missing from `/imp-models` | Keep `llama-server.exe` on port 8080 or `ollama serve` running, then run `/reload`. |
 | The transcript shows the original text | Run `/reload` so the server part picks up the current code. |
 

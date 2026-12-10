@@ -1,5 +1,7 @@
 import { Plugin } from "@opencode/plugin"
 import { createPromptBudget } from "./src/budget.ts"
+import { createRefinementCache, refinementKey } from "./src/cache.ts"
+import { compactContext } from "./src/context-compact.ts"
 import { collectSessionContext } from "./src/context.ts"
 import { createToggle, FORCE_PROMPT_PREFIX } from "./src/control.ts"
 import {
@@ -21,6 +23,9 @@ import { LLM_PROMPT_PREFIX } from "./src/llm.ts"
 import { RefineRpc, type NoticeVariant } from "./src/contract.ts"
 import { createSettings } from "./src/settings.ts"
 import type { GenerateTextFn, Mention, ModelRef, RefineOptions } from "./src/types.ts"
+
+const GENERATION_TEMPERATURE = 0.2
+const GENERATION_MAX_TOKENS = 1024
 
 function applyMentions(
   attachments: MentionCarrier[],
@@ -88,26 +93,48 @@ export default Plugin.define({
     const promptInSession = ctx.session.prompt as unknown as
       | ((input: { sessionID: string; text: string; delivery?: "steer" | "queue" }) => Promise<unknown>)
       | undefined
-    const generateText = (
+    const experimentalGenerate = (
       ctx.experimental as
-        | { generate?: { text?: (input: { prompt: string; model: ModelRef | null }) => Promise<unknown> } }
+        | {
+            generate?: {
+              text?: (
+                input: { prompt: string; model: ModelRef | null },
+                requestOptions?: { signal?: AbortSignal },
+              ) => Promise<unknown>
+            }
+          }
         | undefined
-    )?.generate?.text
+    )?.generate
+    const generateText =
+      typeof experimentalGenerate?.text === "function"
+        ? experimentalGenerate.text.bind(experimentalGenerate)
+        : undefined
+    const ownSessions = new Set<string>()
+
+    await ctx.session.hook("generate", (event) => {
+      if (!ownSessions.has(event.sessionID)) return
+      event.options.temperature = GENERATION_TEMPERATURE
+      event.options.maxTokens = GENERATION_MAX_TOKENS
+    })
 
     const budget = createPromptBudget(ctx.storage)
+    const refinementCache = createRefinementCache()
     const runGeneration = async (
       input: { model: ModelRef; prompt: string },
       requestOptions?: { signal?: AbortSignal },
     ): Promise<unknown> => {
+      const signal = requestOptions?.signal
       if (generateText !== undefined) {
         try {
           const result = await withSignal(
-            Promise.resolve(generateText({ prompt: input.prompt, model: input.model })),
-            requestOptions?.signal,
+            Promise.resolve(
+              generateText({ prompt: input.prompt, model: input.model }, signal ? { signal } : undefined),
+            ),
+            signal,
           )
           if (extractGeneratedText(result) !== undefined) return result
         } catch (error) {
-          if (requestOptions?.signal?.aborted) throw error
+          if (signal?.aborted) throw error
         }
       }
 
@@ -115,15 +142,17 @@ export default Plugin.define({
         throw new Error("Generation is unavailable")
       }
       const session = await createSession({ model: input.model, title: "Prompt improvement" })
+      ownSessions.add(session.id)
       const work = generateInSession({ sessionID: session.id, prompt: input.prompt })
       let removed = false
       const remove = () => {
         if (removed) return
         removed = true
+        ownSessions.delete(session.id)
         void Promise.resolve(removeSession({ sessionID: session.id })).catch(() => {})
       }
       void work.then(remove, remove)
-      return await withSignal(work, requestOptions?.signal)
+      return await withSignal(work, signal)
     }
 
     const generate: GenerateTextFn | undefined =
@@ -132,7 +161,7 @@ export default Plugin.define({
         ? undefined
         : async (input, requestOptions) => {
             const decision = await budget.prepare(input.prompt, input.model)
-                  if (decision.kind === "skip") throw new Error(`LLM skipped: ${decision.reason}`)
+            if (decision.kind === "skip") throw new Error(`LLM skipped: ${decision.reason}`)
 
             try {
               const result = await runGeneration(input, requestOptions)
@@ -158,29 +187,32 @@ export default Plugin.define({
       const files = event.prompt.files ?? []
       const agents = event.prompt.agents ?? []
       const skills = event.prompt.skills ?? []
-      const attachments: MentionCarrier[] = [...files, ...agents, ...skills]
-      const hasMentions = attachments.some((attachment) => attachment.mention !== undefined)
+      const currentOptions = await effectiveOptions()
+      const cacheKey = refinementKey(event.sessionID, original, currentOptions)
 
-      const refinement = await refinePrompt(
+      const refinement = refinementCache.get(cacheKey) ?? await refinePrompt(
         original,
-        await effectiveOptions(),
+        currentOptions,
         generate,
-        !hasMentions,
+        true,
         (error) => reportLlmError(event.sessionID, error),
         forced,
         {
           loadContext:
             typeof ctx.session.context === "function"
-              ? () =>
-                  collectSessionContext({
-                    sessionID: event.sessionID,
-                    loader: ctx.session,
-                    exclude: original,
-                  })
+              ? async () =>
+                  compactContext(
+                    await collectSessionContext({
+                      sessionID: event.sessionID,
+                      loader: ctx.session,
+                      exclude: original,
+                    }),
+                  )
               : undefined,
         },
       )
       if (refinement === undefined || refinement.text === original) return
+      refinementCache.set(cacheKey, refinement)
 
       const mappedFiles = remapMentions(files, refinement)
       const mappedAgents = remapMentions(agents, refinement)
@@ -218,7 +250,7 @@ export default Plugin.define({
       reportedLlmErrors.add(key)
       await notify(
         sessionID,
-        `LLM pass failed: ${message}. Using deterministic cleanup.`,
+        `LLM pass failed: ${message}. Using rule-based improvement instead.`,
         "warning",
       )
     }

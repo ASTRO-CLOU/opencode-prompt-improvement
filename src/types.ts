@@ -4,7 +4,7 @@ export interface ModelRef {
   variant?: string
 }
 
-export type RefineMode = "deterministic" | "llm"
+export type RefineMode = "deterministic" | "math" | "llm"
 
 export interface RefineOptions {
   mode: RefineMode

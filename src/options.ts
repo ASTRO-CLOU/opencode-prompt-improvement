@@ -2,7 +2,7 @@ import type { ModelRef, RefineOptions, RefineMode } from "./types.ts"
 
 export const DEFAULT_OPTIONS: RefineOptions = {
   mode: "deterministic",
-  maxGrowth: 0.4,
+  maxGrowth: 0.5,
   skipCommands: true,
   skipDetailed: true,
   detailedThreshold: 2000,
@@ -53,6 +53,18 @@ export const OPTION_KEYS: readonly OptionKey[] = [
   "llmTimeoutMs",
 ]
 
+const MODE_ALIASES: Readonly<Record<string, RefineMode>> = {
+  deterministic: "deterministic",
+  math: "math",
+  structured: "math",
+  llm: "llm",
+}
+
+export function readMode(value: unknown): RefineMode | undefined {
+  if (typeof value !== "string") return undefined
+  return MODE_ALIASES[value.trim().toLowerCase()]
+}
+
 function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
@@ -60,7 +72,7 @@ function clampNumber(value: number, min: number, max: number): number {
 export function parseOptionValue(key: OptionKey, raw: unknown): unknown | undefined {
   switch (key) {
     case "mode":
-      return raw === "llm" || raw === "deterministic" ? raw : undefined
+      return readMode(raw)
     case "model":
       return readModel(raw)
     case "maxGrowth":
@@ -91,7 +103,7 @@ export function parseOptionInput(key: OptionKey, raw: string): unknown | undefin
 
 export function resolveOptions(raw: unknown): RefineOptions {
   const input = asRecord(raw)
-  const mode: RefineMode = input.mode === "llm" ? "llm" : "deterministic"
+  const mode = readMode(input.mode) ?? DEFAULT_OPTIONS.mode
 
   return {
     mode,

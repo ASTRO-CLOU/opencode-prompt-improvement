@@ -36,14 +36,29 @@ test("llm mode uses the configured model and keeps anchors", async () => {
   assert.deepEqual((received as { model: unknown }).model, { providerID: "provider", id: "cheap" })
 })
 
+async function assertRejectedRewrite(badOutput: string): Promise<void> {
+  const original = "i want to fix src/a.ts please"
+  const generate: GenerateTextFn = async () => ({ text: badOutput })
+  const result = await refinePrompt(original, llmOptions, generate)
+  assert.notEqual(result?.text, badOutput)
+  assert.ok(result === undefined || anchorsPreserved(original, result.text))
+  assert.doesNotMatch(result?.text ?? "", /src\/b\.ts|<rules>/)
+}
+
 test("rejects llm output that replaces an anchor", async () => {
-  const generate: GenerateTextFn = async () => ({ text: "i want to fix src/b.ts please" })
-  assert.equal(await refinePrompt("i want to fix src/a.ts please", llmOptions, generate), undefined)
+  await assertRejectedRewrite("i want to fix src/b.ts please")
 })
 
 test("rejects llm output that invents a new file", async () => {
-  const generate: GenerateTextFn = async () => ({ text: "i want to fix src/a.ts, add src/b.ts" })
-  assert.equal(await refinePrompt("i want to fix src/a.ts please", llmOptions, generate), undefined)
+  await assertRejectedRewrite("i want to fix src/a.ts, add src/b.ts")
+})
+
+test("rejects llm output that adds service tags", async () => {
+  await assertRejectedRewrite("Role: You\nTask: Fix src/a.ts\nImportant: Keep <rules>the tone</rules>")
+})
+
+test("rejects llm output that drops a prohibition", async () => {
+  await assertRejectedRewrite("Fix src/a.ts and change the public API")
 })
 
 test("skips llm when the prompt has mentions", async () => {
@@ -84,7 +99,7 @@ function buildLongPrompt(paragraphs = 40): string {
 }
 
 function extractChunk(prompt: string): string {
-  const match = /<<<\n([\s\S]*?)\n>>>\n\/no_think$/u.exec(prompt)
+  const match = /<user_prompt>\n([\s\S]*?)\n<\/user_prompt>/u.exec(prompt)
   if (match?.[1] === undefined) throw new Error("chunk not found")
   return match[1]
 }
@@ -126,6 +141,13 @@ test("polishes a long prompt in chunks while keeping order and anchors", async (
 test("a long prompt rewrite that invents numbers is rejected", async () => {
   const original = buildLongPrompt()
   const { generate } = polishGenerate((chunk) => `${chunk} 999`)
+
+  assert.equal(await refinePrompt(original, longOptions, generate), undefined)
+})
+
+test("a long prompt rewrite that adds service tags is rejected", async () => {
+  const original = buildLongPrompt()
+  const { generate } = polishGenerate((chunk) => `<rules>${chunk}</rules>`)
 
   assert.equal(await refinePrompt(original, longOptions, generate), undefined)
 })
@@ -201,7 +223,7 @@ test("brief mode sends the session notes to the model", async () => {
   )
 
   assert.equal(contextCalls, 1)
-  assert.match(received, /Session notes \(facts you may reuse, nothing else\):/)
+  assert.match(received, /<session_notes>\n/)
   assert.match(received, /User: мы делаем магазин кроссовок/)
 })
 

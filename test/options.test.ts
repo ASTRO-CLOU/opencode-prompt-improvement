@@ -1,6 +1,16 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { DEFAULT_OPTIONS, resolveOptions } from "../src/options.ts"
+import { DEFAULT_OPTIONS, readMode, resolveOptions } from "../src/options.ts"
+
+test("reads the math mode and its structured alias", () => {
+  assert.equal(readMode("math"), "math")
+  assert.equal(readMode("structured"), "math")
+  assert.equal(readMode(" LLM "), "llm")
+  assert.equal(readMode("magic"), undefined)
+  assert.equal(readMode(42), undefined)
+  assert.equal(resolveOptions({ mode: "structured" }).mode, "math")
+  assert.equal(resolveOptions({ mode: "unknown" }).mode, DEFAULT_OPTIONS.mode)
+})
 
 test("uses safe defaults for missing or malformed options", () => {
   const options = resolveOptions("wrong type")

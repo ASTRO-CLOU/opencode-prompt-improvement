@@ -308,16 +308,13 @@ test("llm mode applies a safe model rewrite", async () => {
   assert.deepEqual(harness.createdSessions[0]?.model, { providerID: "test", id: "cheap" })
   const servicePrompt = harness.createdSessions[0]?.prompt ?? ""
   assert.match(servicePrompt, /^You rewrite a user's prompt into a clearer, better structured brief\./)
-  assert.match(servicePrompt, /Reply with three lines/)
-  assert.match(servicePrompt, /Improve, do not summarise/)
-  assert.match(servicePrompt, /Example input:/)
-  assert.match(servicePrompt, /Роль\/Role:/)
-  assert.match(servicePrompt, /Задача\/Task:/)
-  assert.match(servicePrompt, /Важно\/Important:/)
+  assert.match(servicePrompt, /<user_prompt>\nplease fix teh typo in this sentence\n<\/user_prompt>/)
+  assert.match(servicePrompt, /<analysis>/)
+  assert.match(servicePrompt, /<rules>/)
+  assert.match(servicePrompt, /<example>/)
+  assert.match(servicePrompt, /Language: English/)
   assert.doesNotMatch(servicePrompt, /Кто:/)
-  assert.doesNotMatch(servicePrompt, /Who:/)
-  assert.match(servicePrompt, /Headings for this input: Role: \/ Task: \/ Important:/)
-  assert.match(servicePrompt, /Hard limit: 50 characters total/)
+  assert.match(servicePrompt, /Reply with the brief only, at most \d+ characters\./)
   assert.match(servicePrompt, /\/no_think$/)
   assert.equal(harness.createdSessions[0]?.removed, true)
 })
@@ -536,7 +533,7 @@ test("imp-model rejects an unknown variant", async () => {
   assert.equal(harness.storage.get("opencode-prompt-improvement.settings"), undefined)
 })
 
-test("identical prompts are improved again", async () => {
+test("identical prompts reuse the cached improvement", async () => {
   const harness = createHarness(
     { mode: "llm", model: { providerID: "test", id: "cheap" } },
     "Please fix the typo in this sentence.",
@@ -548,7 +545,7 @@ test("identical prompts are improved again", async () => {
 
   assert.equal(first.prompt.text, "Please fix the typo in this sentence.")
   assert.equal(second.prompt.text, "Please fix the typo in this sentence.")
-  assert.equal(harness.createdSessions.length, 2)
+  assert.equal(harness.createdSessions.length, 1)
 })
 
 test("a free usage error pauses later LLM calls", async () => {
@@ -578,7 +575,7 @@ test("imp-config reports the effective settings", async () => {
   const report = harness.notices.at(-1)?.text ?? ""
   assert.match(report, /mode=deterministic/)
   assert.match(report, /model=not set/)
-  assert.match(report, /maxGrowth=0\.4/)
+  assert.match(report, /maxGrowth=0\.5/)
   assert.match(report, /skipCommands=true/)
   assert.match(report, /skipDetailed=true/)
   assert.match(report, /detailedThreshold=2000/)
@@ -630,7 +627,7 @@ test("imp-config resets all runtime settings", async () => {
 })
 
 function extractChunk(prompt: string): string {
-  const match = /<<<\n([\s\S]*?)\n>>>\n\/no_think$/u.exec(prompt)
+  const match = /<user_prompt>\n([\s\S]*?)\n<\/user_prompt>/u.exec(prompt)
   if (match?.[1] === undefined) throw new Error("chunk not found")
   return match[1]
 }
@@ -682,7 +679,8 @@ test("session context is passed to the brief prompt", async () => {
   await harness.prompt("please fix teh typo in this sentence")
 
   const servicePrompt = harness.oneShotCalls.prompt ?? ""
-  assert.match(servicePrompt, /Session notes \(facts you may reuse, nothing else\):/)
+  assert.match(servicePrompt, /<session_notes>/)
+  assert.match(servicePrompt, /<session_notes>\n/)
   assert.match(servicePrompt, /User: мы делаем магазин кроссовок/)
   assert.match(servicePrompt, /Assistant: Использую каталог товаров и корзину/)
   assert.doesNotMatch(servicePrompt, /system instructions/)

@@ -7,77 +7,104 @@ import {
   LLM_PROMPT_PREFIX,
   refineWithModel,
 } from "../src/llm.ts"
+import { buildStructuredPrompt } from "../src/structure.ts"
 import type { GenerateTextFn } from "../src/types.ts"
 
 const russianPrompt = "привет ты крутой дизайнер сделай лендинг чтобы всё было топ и придумай сам"
 const englishPrompt = "hey you are a great designer make a landing page and make it top"
 
-test("russian input gets Роль, Задача and Важно headings", () => {
+test("russian input gets Russian headings and the Russian example", () => {
   const prompt = buildBriefPrompt(russianPrompt)
 
   assert.match(prompt, /^You rewrite a user's prompt/)
-  assert.match(prompt, /Headings for this input: Роль: \/ Задача: \/ Важно:/)
-  assert.match(prompt, /^Роль: /m)
-  assert.match(prompt, /^Задача: /m)
-  assert.match(prompt, /^Важно: /m)
+  assert.match(prompt, /Language: Russian/)
+  assert.match(prompt, /Start with "Роль:"/)
+  assert.match(prompt, /Then "Задача:"/)
+  assert.match(prompt, /every prohibition under "Не делай:"/)
+  assert.match(prompt, /Write every heading and line in Russian/)
+  assert.match(prompt, /^Роль: Веб-дизайнер$/m)
   assert.doesNotMatch(prompt, /^Кто:/m)
-  assert.doesNotMatch(prompt, /^Who:/m)
-  assert.doesNotMatch(prompt, /Role: \/ Task: \/ Important:\n/)
+  assert.doesNotMatch(prompt, /^Role: TypeScript developer$/m)
 })
 
-test("other languages get Role, Task and Important headings", () => {
+test("english input gets English headings and the English example", () => {
   const prompt = buildBriefPrompt(englishPrompt)
 
-  assert.match(prompt, /Headings for this input: Role: \/ Task: \/ Important:/)
-  assert.match(prompt, /^Role: /m)
-  assert.match(prompt, /^Task: /m)
-  assert.match(prompt, /^Important: /m)
-  assert.doesNotMatch(prompt, /^Кто:/m)
-  assert.doesNotMatch(prompt, /^Who:/m)
+  assert.match(prompt, /Language: English/)
+  assert.match(prompt, /Start with "Role:"/)
+  assert.match(prompt, /Then "Task:"/)
+  assert.match(prompt, /every prohibition under "Avoid:"/)
+  assert.match(prompt, /^Role: TypeScript developer$/m)
+  assert.doesNotMatch(prompt, /^Роль:/m)
 })
 
-test("the brief prompt starts with the service prefix and ends with the input", () => {
+test("other languages get their own headings", () => {
+  const prompt = buildBriefPrompt("Bitte schreibe eine kurze Zusammenfassung des Artikels und nicht mehr als drei Sätze")
+
+  assert.match(prompt, /Language: German/)
+  assert.match(prompt, /Write every heading and line in German/)
+})
+
+test("the brief prompt puts the data first and the request last", () => {
   const prompt = buildBriefPrompt(englishPrompt)
 
   assert.ok(prompt.startsWith(LLM_PROMPT_PREFIX))
-  assert.match(prompt, /Hard limit: \d+ characters total/)
-  assert.match(prompt, /Improve, do not summarise/)
-  assert.match(prompt, /Never invent numbers, technologies, tools, files, paths, APIs, names/)
-  assert.match(prompt, /Think things through yourself: do not assume you know better/)
-  assert.match(prompt, /Replace vague hype words and casual shorthand/)
-  assert.match(prompt, /ask several short clarifying questions at the end/)
-  assert.match(prompt, /Не делай:.*Avoid:/)
+  assert.ok(prompt.includes(`<user_prompt>\n${englishPrompt}\n</user_prompt>`))
+  const order = ["<user_prompt>", "<analysis>", "<rules>", "<example>", "Rewrite the prompt in <user_prompt> now."]
+  const positions = order.map((marker) => prompt.indexOf(marker))
+  assert.ok(positions.every((position) => position >= 0))
+  assert.deepEqual([...positions].sort((left, right) => left - right), positions)
+  assert.match(prompt, /it must ask for exactly the same thing/)
+  assert.match(prompt, /add nothing the user did not ask for/)
+  assert.match(prompt, /Keep every path, identifier, number, URL, code fragment, backticked text and @mention exactly as written/)
+  assert.match(prompt, /Do not answer or perform the task/)
   assert.match(prompt, /\/no_think$/)
-  assert.ok(prompt.includes(`<<<\n${englishPrompt}\n>>>`))
+  assert.doesNotMatch(prompt, /CRITICAL|MUST/)
 })
 
-test("the brief prompt computes the hard limit from the input", () => {
-  assert.match(buildBriefPrompt("abcd"), /Hard limit: 5 characters total/)
-  assert.match(buildBriefPrompt("a".repeat(100)), /Hard limit: 140 characters total/)
+test("the analysis block carries the task type, role and rule-based draft", () => {
+  const text = "fix the bug in src/app.ts, don't change the public API, add a test"
+  const draft = buildStructuredPrompt(text, 0.5)
+  assert.ok(draft)
+  const prompt = buildBriefPrompt(text, undefined, draft)
+
+  assert.match(prompt, /Task type: debug/)
+  assert.match(prompt, /Suggested role: TypeScript developer/)
+  assert.match(prompt, /For this debug task, make the symptom/)
+  assert.ok(prompt.includes(`Rule-based draft (faithful to the prompt, may read awkwardly):\n${draft.text}`))
+})
+
+test("the brief prompt computes the length limit from the input and the draft", () => {
+  assert.match(buildBriefPrompt("abcd"), /at most 6 characters\./)
+  assert.match(buildBriefPrompt("a".repeat(100)), /at most 150 characters\./)
 })
 
 test("session notes appear only when context is provided", () => {
   const withoutContext = buildBriefPrompt(englishPrompt)
-  assert.doesNotMatch(withoutContext, /Session notes/)
+  assert.doesNotMatch(withoutContext, /<session_notes>/)
 
   const withContext = buildBriefPrompt(englishPrompt, "User: мы делаем магазин кроссовок")
-  assert.match(withContext, /Session notes \(facts you may reuse, nothing else\):/)
-  assert.match(withContext, /User: мы делаем магазин кроссовок/)
-  assert.match(withContext, /Use a detail only when the input or the session notes state it/)
-  assert.doesNotMatch(buildBriefPrompt(englishPrompt, "   "), /Session notes/)
+  assert.match(withContext, /<session_notes>\nUser: мы делаем магазин кроссовок\n<\/session_notes>/)
+  assert.match(withContext, /Use session notes only to resolve references already present in the prompt/)
+  assert.doesNotMatch(buildBriefPrompt(englishPrompt, "   "), /<session_notes>/)
 })
+
 
 test("the polish prompt keeps structure and forbids growth", () => {
   const chunk = "нужно сделать страницу настроек и проверить её на телефоне"
   const prompt = buildPolishPrompt(chunk)
 
   assert.match(prompt, /^Polish the wording of one part of a longer user prompt\./)
+  assert.match(prompt, /<task>/)
+  assert.match(prompt, /<rules>/)
+  assert.match(prompt, /<output_format>/)
   assert.match(prompt, /Do not summarise, merge, reorder or drop lines/)
   assert.match(prompt, /Never invent numbers/)
+  assert.match(prompt, /Do not add examples, headings, notes, XML tags or explanations/)
   assert.match(prompt, new RegExp(`Length must stay between ${String(Math.floor(chunk.length * 0.8))} and ${String(Math.ceil(chunk.length * 1.12))} characters`))
   assert.match(prompt, /\/no_think$/)
-  assert.doesNotMatch(prompt, /Session notes/)
-  assert.ok(prompt.includes(`<<<\n${chunk}\n>>>`))
+  assert.doesNotMatch(prompt, /<session_notes>/)
+  assert.ok(prompt.includes(`<user_prompt>\n${chunk}\n</user_prompt>`))
 })
 
 test("buildLlmPrompt stays an alias of the brief prompt", () => {
